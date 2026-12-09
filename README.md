@@ -29,6 +29,7 @@ Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace unt
 - `production`: kode yang berjalan di produksi. Hanya menerima merge dari `staging`.
 - `staging`: integrasi dan uji sebelum rilis. Semua pekerjaan masuk ke sini lewat pull request.
 - Branch kerja dibuat dari `staging`, satu branch per pekerjaan: `feat/…` (fitur), `fix/…` (perbaikan), `refactor/…` (struktur tanpa ubah perilaku), `chore/…` (tooling/konfigurasi), `docs/…`.
+- CI (`.github/workflows/ci.yml`) menjalankan `npm run check` dan `npm run build` pada setiap PR serta push ke `staging`/`production`. Build berjalan dalam mode demo tanpa secret.
 - Pesan commit mengikuti Conventional Commits (`feat(api): …`, `fix: …`). `npm run check` dan `npm run build` harus lulus sebelum PR.
 
 ## Aktifkan Supabase dan Garmin pribadi
