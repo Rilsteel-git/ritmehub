@@ -9,7 +9,9 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
   const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {
-      getAll() { return request.cookies.getAll() },
+      getAll() {
+        return request.cookies.getAll()
+      },
       setAll(toSet) {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value))
         response = NextResponse.next({ request })

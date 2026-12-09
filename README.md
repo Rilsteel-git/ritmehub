@@ -9,7 +9,27 @@ npm install
 npm run dev
 ```
 
-Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace untuk aplikasi. Tanpa `.env.local`, keduanya berjalan dalam mode demo. `npm run check` memeriksa TypeScript dan logika prototipe; `npm run build` memeriksa build produksi.
+Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace untuk aplikasi. Tanpa `.env.local`, keduanya berjalan dalam mode demo.
+
+### Script
+
+| Script | Fungsi |
+| --- | --- |
+| `npm run dev` | Server pengembangan |
+| `npm run build` / `npm start` | Build dan jalankan produksi |
+| `npm run typecheck` | Generate route types lalu `tsc --noEmit` |
+| `npm run lint` / `lint:fix` | ESLint (flat config `eslint-config-next`) |
+| `npm run format` / `format:check` | Prettier untuk `src/` dan config |
+| `npm run check:legacy` | Uji logika & aset UI prototipe |
+| `npm run check` | Semua pemeriksaan di atas; jalankan sebelum membuka PR |
+| `npm run tokens` | Generate `public/legacy/tokens.*` dari `design/tokens.json` |
+
+## Alur branch
+
+- `production`: kode yang berjalan di produksi. Hanya menerima merge dari `staging`.
+- `staging`: integrasi dan uji sebelum rilis. Semua pekerjaan masuk ke sini lewat pull request.
+- Branch kerja dibuat dari `staging`, satu branch per pekerjaan: `feat/…` (fitur), `fix/…` (perbaikan), `refactor/…` (struktur tanpa ubah perilaku), `chore/…` (tooling/konfigurasi), `docs/…`.
+- Pesan commit mengikuti Conventional Commits (`feat(api): …`, `fix: …`). `npm run check` dan `npm run build` harus lulus sebelum PR.
 
 ## Aktifkan Supabase dan Garmin pribadi
 

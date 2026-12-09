@@ -8,7 +8,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured()) return apiError('not_configured', 'Supabase belum dikonfigurasi.')
   let email: unknown
-  try { email = (await request.json()).email } catch { return apiError('invalid_request', 'Format permintaan tidak valid.') }
+  try {
+    email = (await request.json()).email
+  } catch {
+    return apiError('invalid_request', 'Format permintaan tidak valid.')
+  }
   if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email)) {
     return apiError('invalid_request', 'Masukkan alamat email yang valid.')
   }

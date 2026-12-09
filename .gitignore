@@ -1,4 +1,17 @@
+# dependencies
 node_modules/
+
+# build output
 .next/
-.env.local
+out/
+build/
 *.tsbuildinfo
+
+# env: only .env.example is committed
+.env*
+!.env.example
+
+# logs and OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db

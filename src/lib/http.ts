@@ -21,7 +21,10 @@ export type ApiErrorBody = { error: ApiError }
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export function apiError(code: ApiErrorCode, message: string) {
-  return NextResponse.json<ApiErrorBody>({ error: { code, message } }, { status: API_ERROR_STATUS[code], headers: NO_STORE })
+  return NextResponse.json<ApiErrorBody>(
+    { error: { code, message } },
+    { status: API_ERROR_STATUS[code], headers: NO_STORE },
+  )
 }
 
 export function apiJson<T>(data: T, status = 200) {

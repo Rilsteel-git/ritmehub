@@ -11,7 +11,14 @@ export default function ActivityTable({ activities }: { activities: ActivityTabl
     <div style={{ overflowX: 'auto', marginTop: 30 }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
         <thead>
-          <tr><th>Aktivitas</th><th>Olahraga</th><th>Waktu</th><th>Jarak</th><th>Durasi</th><th>HR</th></tr>
+          <tr>
+            <th>Aktivitas</th>
+            <th>Olahraga</th>
+            <th>Waktu</th>
+            <th>Jarak</th>
+            <th>Durasi</th>
+            <th>HR</th>
+          </tr>
         </thead>
         <tbody>
           {activities.map(item => (

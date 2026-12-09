@@ -5,9 +5,7 @@ import { getOwnerUserId } from '@/lib/env/server'
 import type { ApiError } from '@/lib/http'
 import { createSupabaseServerClient, type SupabaseServerClient } from '@/lib/supabase/server'
 
-export type OwnerSession =
-  | { ok: true; supabase: SupabaseServerClient; user: User }
-  | { ok: false; error: ApiError }
+export type OwnerSession = { ok: true; supabase: SupabaseServerClient; user: User } | { ok: false; error: ApiError }
 
 const fail = (code: ApiError['code'], message: string): OwnerSession => ({ ok: false, error: { code, message } })
 
@@ -17,7 +15,10 @@ export async function ownerSession(): Promise<OwnerSession> {
   const owner = getOwnerUserId()
   if (!owner) return fail('not_configured', 'RITME_OWNER_USER_ID belum diatur.')
   const supabase = await createSupabaseServerClient()
-  const { data: { user }, error } = await supabase.auth.getUser()
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
   if (error || !user) return fail('unauthenticated', 'Masuk terlebih dahulu.')
   if (user.id !== owner) return fail('forbidden', 'Akun ini tidak memiliki akses.')
   return { ok: true, supabase, user }
@@ -30,7 +31,9 @@ export async function ownerSession(): Promise<OwnerSession> {
 export async function workspaceRedirect(): Promise<string | null> {
   if (!isSupabaseConfigured()) return null
   const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   if (!user) return '/login'
   const owner = getOwnerUserId()
   if (owner && user.id !== owner) return '/login?error=access'

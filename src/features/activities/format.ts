@@ -1,6 +1,10 @@
 const TIME_ZONE = 'Asia/Bangkok'
 
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE })
+const dateTimeFormat = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: TIME_ZONE,
+})
 
 const EMPTY = '—'
 
