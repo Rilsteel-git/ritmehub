@@ -22,7 +22,7 @@ async function manualSync(){
       status.textContent='Sinkronisasi Garmin';
       const response=await fetch('/api/garmin/sync',{method:'POST'});
       const result=await response.json();
-      if(!response.ok)throw new Error(result.message||'Sinkronisasi gagal.');
+      if(!response.ok)throw new Error(result.error?.message||'Sinkronisasi gagal.');
       status.textContent='Garmin tersinkron';
       toast((result.synced||0)+' aktivitas tersinkron.');
     }

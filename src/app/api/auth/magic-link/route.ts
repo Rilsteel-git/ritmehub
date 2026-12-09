@@ -1,18 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseServerClient, supabaseConfigured } from '@/lib/supabase/server'
+import type { NextRequest } from 'next/server'
+import { isSupabaseConfigured } from '@/lib/env/public'
+import { apiError, apiJson } from '@/lib/http'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function POST(request: NextRequest) {
-  if (!supabaseConfigured()) return NextResponse.json({ message: 'Supabase belum dikonfigurasi.' }, { status: 503 })
+  if (!isSupabaseConfigured()) return apiError('not_configured', 'Supabase belum dikonfigurasi.')
   let email: unknown
-  try { email = (await request.json()).email } catch { return NextResponse.json({ message: 'Format permintaan tidak valid.' }, { status: 400 }) }
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    return NextResponse.json({ message: 'Masukkan alamat email yang valid.' }, { status: 400 })
+  try { email = (await request.json()).email } catch { return apiError('invalid_request', 'Format permintaan tidak valid.') }
+  if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email)) {
+    return apiError('invalid_request', 'Masukkan alamat email yang valid.')
   }
   const supabase = await createSupabaseServerClient()
-  const { error } = await supabase.auth.signInWithOtp({ email, options: {
-    shouldCreateUser: false,
-    emailRedirectTo: `${request.nextUrl.origin}/auth/callback`,
-  } })
-  if (error) return NextResponse.json({ message: 'Tautan belum bisa dikirim. Periksa akun dan konfigurasi Supabase.' }, { status: 400 })
-  return NextResponse.json({ message: 'Jika email terdaftar, tautan masuk telah dikirim.' })
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: `${request.nextUrl.origin}/auth/callback` },
+  })
+  if (error) return apiError('invalid_request', 'Tautan belum bisa dikirim. Periksa akun dan konfigurasi Supabase.')
+  // Same answer whether or not the account exists, so the endpoint does not reveal registered emails.
+  return apiJson({ message: 'Jika email terdaftar, tautan masuk telah dikirim.' })
 }

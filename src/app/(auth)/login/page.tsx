@@ -14,8 +14,8 @@ export default function LoginPage() {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email }),
       })
-      const data: { message?: string } = await response.json()
-      setMessage(data.message || 'Periksa emailmu.')
+      const data: { message?: string; error?: { message?: string } } = await response.json()
+      setMessage(data.error?.message || data.message || 'Periksa emailmu.')
     } catch { setMessage('Gagal menghubungi server. Coba lagi.') }
     setBusy(false)
   }

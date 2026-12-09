@@ -1,3 +1,4 @@
+import type { Json } from '@/types/database'
 import type { GarminActivity } from './types'
 
 /** Pure mapping from a Garmin activity summary to an `activities` row. Missing values stay null, never 0. */
@@ -17,7 +18,8 @@ export function mapActivity(userId: string, item: GarminActivity) {
     duration_s: typeof item.duration === 'number' ? item.duration : null,
     avg_hr: typeof heartRate === 'number' ? Math.round(heartRate) : null,
     source: 'garmin_personal',
-    raw_summary: item,
+    // Parsed straight from Garmin JSON, so it is JSON-serialisable.
+    raw_summary: item as Json,
   }
 }
 
