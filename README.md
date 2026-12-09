@@ -24,14 +24,29 @@ Personal API Garmin ditujukan untuk data satu akun pribadi, bukan produk komersi
 
 ## Struktur
 
-- `app/`: halaman Next.js dan Route Handlers TypeScript.
-- `app/api/garmin/sync`: ambil 30 aktivitas terbaru dan simpan/upsert ke Supabase.
-- `app/api/activities`: baca aktivitas milik akun pemilik.
-- `app/activities`: tampilan data Garmin nyata setelah sync.
-- `lib/`: auth, Supabase SSR, dan adapter Garmin.
-- `supabase/migrations/`: tabel aktivitas dan target beserta Row Level Security.
-- `prototype/`: sumber desain/demo sebelumnya.
-- `public/`: aset demo yang dipakai sementara oleh halaman Next.js.
+```
+src/
+  app/                    Routing saja: halaman tipis + Route Handlers
+    (marketing)/          Landing "/"
+    (app)/                /workspace, /activities (perlu login pemilik)
+    (auth)/               /login, /auth/callback
+    api/                  /api/activities, /api/garmin/sync, /api/status, /api/auth/magic-link
+  features/               Logika per domain
+    activities/           query, format, komponen (ActivityTable, SyncButton)
+    auth/                 ownerSession, guard workspace
+    garmin/               klien Personal API, mapper murni, layanan sync
+    legacy/               pemuat UI prototipe (LegacyPage)
+  lib/                    Infrastruktur bersama (Supabase SSR)
+  proxy.ts                Refresh sesi Supabase
+legacy/                   Template HTML prototipe (dibaca server, tidak dipublikasikan)
+public/legacy/            JS/CSS prototipe + token hasil generate (disajikan di /legacy/*)
+design/tokens.json        Sumber design token → `npm run tokens`
+docs/                     PRD, PM handoff, design system, catatan verifikasi
+supabase/migrations/      Skema + Row Level Security
+scripts/                  check prototipe & sinkronisasi token
+```
+
+Route group `(marketing)`, `(app)`, `(auth)` tidak mengubah URL. Kode di `features/*` yang mengakses secret atau database memakai `import 'server-only'`.
 
 Landing dan workspace lama disajikan melalui halaman Next.js agar seluruh fungsi prototipe tetap tersedia. Isi UI lama masih memakai HTML/CSS/JavaScript yang dimuat oleh komponen Next.js; migrasi ke komponen React native akan dilakukan bertahap. Halaman `/activities`, login, dan API baru sudah menggunakan TypeScript.
 
