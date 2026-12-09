@@ -1,0 +1,11 @@
+.next/
+node_modules/
+package-lock.json
+public/legacy/
+legacy/
+scripts/
+docs/
+design/
+supabase/
+*.md
+next-env.d.ts
