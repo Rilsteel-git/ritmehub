@@ -12,8 +12,8 @@ export default function SyncButton() {
     setMessage('Sinkronisasi sedang berjalan…')
     try {
       const response = await fetch('/api/garmin/sync', { method: 'POST' })
-      const data: { synced?: number; message?: string } = await response.json()
-      setMessage(response.ok ? `${data.synced ?? 0} aktivitas tersinkron.` : data.message || 'Sinkronisasi gagal.')
+      const data: { synced?: number; error?: { message?: string } } = await response.json()
+      setMessage(response.ok ? `${data.synced ?? 0} aktivitas tersinkron.` : data.error?.message || 'Sinkronisasi gagal.')
       if (response.ok) router.refresh()
     } catch { setMessage('Gagal menghubungi server.') }
     setBusy(false)

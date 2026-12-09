@@ -1,27 +1,22 @@
 import 'server-only'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-
-export function supabaseConfigured() {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
-}
+import { getSupabaseConfig } from '@/lib/env/public'
+import type { Database } from '@/types/database'
 
 export async function createSupabaseServerClient() {
-  if (!supabaseConfigured()) throw new Error('Supabase is not configured')
+  const config = getSupabaseConfig()
+  if (!config) throw new Error('Supabase is not configured')
   const cookieStore = await cookies()
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() { return cookieStore.getAll() },
-        setAll(toSet) {
-          try { toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) }
-          catch { /* Server Components cannot write cookies; proxy refreshes them. */ }
-        },
+  return createServerClient<Database>(config.url, config.publishableKey, {
+    cookies: {
+      getAll() { return cookieStore.getAll() },
+      setAll(toSet) {
+        try { toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) }
+        catch { /* Server Components cannot write cookies; proxy refreshes them. */ }
       },
     },
-  )
+  })
 }
 
 export type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>

@@ -1,12 +1,15 @@
-import { NextResponse } from 'next/server'
-import { supabaseConfigured } from '@/lib/supabase/server'
+import { isSupabaseConfigured } from '@/lib/env/public'
+import { getGarminApiKey, getOwnerUserId } from '@/lib/env/server'
+import { apiJson } from '@/lib/http'
 
+/** Reports which integrations are configured. Booleans only; never echoes values. */
 export async function GET() {
-  return NextResponse.json({
-    mode: supabaseConfigured() ? 'configured' : 'demo',
-    supabase: supabaseConfigured(),
-    garmin: Boolean(process.env.GARMIN_PERSONAL_API_KEY),
-    owner: Boolean(process.env.RITME_OWNER_USER_ID),
+  const supabase = isSupabaseConfigured()
+  return apiJson({
+    mode: supabase ? 'configured' : 'demo',
+    supabase,
+    garmin: getGarminApiKey() !== null,
+    owner: getOwnerUserId() !== null,
     ai: false,
-  }, { headers: { 'Cache-Control': 'no-store' } })
+  })
 }

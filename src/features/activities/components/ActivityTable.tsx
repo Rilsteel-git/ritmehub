@@ -1,14 +1,10 @@
+import type { Activity } from '@/types/database'
 import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '../format'
 
-export type ActivityTableRow = {
-  garmin_activity_id: string
-  name: string
-  sport: string | null
-  started_at: string | null
-  distance_m: number | string | null
-  duration_s: number | string | null
-  avg_hr: number | null
-}
+export type ActivityTableRow = Pick<
+  Activity,
+  'garmin_activity_id' | 'name' | 'sport' | 'started_at' | 'distance_m' | 'duration_s' | 'avg_hr'
+>
 
 export default function ActivityTable({ activities }: { activities: ActivityTableRow[] }) {
   return (

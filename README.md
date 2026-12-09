@@ -50,6 +50,18 @@ Route group `(marketing)`, `(app)`, `(auth)` tidak mengubah URL. Kode di `featur
 
 Landing dan workspace lama disajikan melalui halaman Next.js agar seluruh fungsi prototipe tetap tersedia. Isi UI lama masih memakai HTML/CSS/JavaScript yang dimuat oleh komponen Next.js; migrasi ke komponen React native akan dilakukan bertahap. Halaman `/activities`, login, dan API baru sudah menggunakan TypeScript.
 
+## Kontrak API
+
+Semua route `/api/*` mengembalikan error dengan bentuk yang sama (`src/lib/http.ts`):
+
+```json
+{ "error": { "code": "unauthenticated", "message": "Masuk terlebih dahulu." } }
+```
+
+Kode: `invalid_request` (400), `unauthenticated` (401), `forbidden` (403), `internal` (500), `upstream_failed` (502), `not_configured` (503). Pesan ditujukan ke pengguna dan tidak pernah memuat secret atau detail upstream.
+
+Konfigurasi dibaca hanya lewat `src/lib/env/public.ts` (nilai publik Supabase) dan `src/lib/env/server.ts` (owner UUID, Garmin key; `server-only`). Tipe tabel Supabase ada di `src/types/database.ts`; perbarui bersama migrasi.
+
 ## Batas saat ini
 
 - Tanpa kredensial, Garmin dan Supabase belum dapat diuji dengan akun nyata; tidak ada koneksi yang diklaim berhasil.
