@@ -1,0 +1,17 @@
+RITME ASSISTANT PROTOTYPE v0.3 / DESIGN SYSTEM 1.0
+9 Desember 2026
+
+PASS: syntax 7 JavaScript source files.
+PASS: template render of 10 routes; target form ownership; profile read-only; no mandatory name/sleep input; no reset/privacy section on Settings.
+PASS: split distance/time, weighted pace/HR and coverage, partial split, missing HR fallback; date filters and year/leap-year boundaries.
+PASS: generated CSS/JS token parity with tokens.json.
+PASS: nine key semantic text/background pairs meet 4.5:1 calculated contrast.
+PASS: manual sync demo busy/complete state and duplicate-click suppression, without changing connection into a real Garmin connection.
+PASS: HTML escaping and design-token JSON.
+
+LIMIT: browser visual QA attempted at http://127.0.0.1:4174 but browser could not connect (timeout). Shell HTTP checks also timed out; asset delivery and visual layout are not verified.
+LIMIT: no live Garmin, AI, Next.js/backend, authentication or health recommendation testing. All values and recommendations remain illustrative.
+LIMIT: full accessibility, responsive visual QA, real API capability and sports/health policy review remain release gates.
+
+REFERENCES: public Migios website and auto-generated Indonesian transcripts of the calendar and progress tutorials. No full-channel or every-frame video review claimed.
+

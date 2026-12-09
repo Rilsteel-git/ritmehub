@@ -1,0 +1,46 @@
+RITME PERFORMANCE SYSTEM 1.0 / PROTOTYPE v0.3
+9 Desember 2026
+
+ARAH VISUAL
+Acuan visual: company profile Migios (https://www.migios.com/). Dipakai untuk aplikasi Ritme, bukan membuat landing page. Hierarki judul kuat, warna netral, aksen oranye, panel bersih, ikon garis dan ruang yang konsisten. Branding dan asset referensi tidak disalin.
+
+FOUNDATIONS
+Sumber token: prototype/tokens.json. Jalankan npm run tokens untuk menghasilkan tokens.css dan tokens.js. File generated tidak diedit manual.
+Warna: canvas #f3f4f1; surface putih; ink #161c1a; primary/sidebar #191e1b; signal orange #fc602f dengan teks gelap #181a16; pace green #4c6d60 untuk chart, tautan, dan fokus; HR #b44150. Warna status disertai teks/ikon.
+Font: Manrope untuk judul/angka, DM Sans untuk body, system monospace untuk metadata; fallback sistem tersedia. Body 16 px; label utama 14 px; metadata 12 px. Microcopy sekunder dalam shell dapat 10–11 px; jangan pakai ukuran itu untuk data kritis. Font Google bersifat opsional.
+Spacing: 4,8,12,16,20,24,32,40,48,64 px. Radius: input/button 12, card 20, hero 24 px. Sidebar 248 px, gutter 40 px, content max 1480 px. Breakpoint dasar 720/1100/1500 px, dengan penyesuaian komposisi antara 1000/1200 px.
+Motion 140/220 ms; busy spinner dan skeleton menghormati prefers-reduced-motion.
+
+KOMPONEN
+AppShell: sidebar, breadcrumb, SyncControl, Pengaturan, My Profile.
+Button: primary/secondary/accent/ghost/danger; default/hover/focus/disabled/busy. Aksi utama minimal 44 px.
+MetricCard: value, unit, source, measuredAt, quality; ready/loading/missing/stale/error. Contoh ready/loading/missing dibuat; stale/error wajib saat backend.
+CoachGuidance: observasi, alasan, tindakan berikutnya, evidence, confidence dan validUntil. Tidak mengklaim data demo sebagai rekomendasi aktual.
+Badge/Notice/Toast: status tekstual dan warna semantik; notifikasi status live.
+FormField/Select: label tetap terlihat, help, inline error, invalid, disabled. Form target asli opsional; contoh validasi terpisah di design system.
+SessionCard: planned/completed/skipped/adjusted; label dan alasan pada implementasi backend.
+SplitTable/Chart: satuan selalu eksplisit, data alternatif tabel, partial split/coverage, selected row, empty/missing HR.
+HistoryFilter: day/week/month/year/custom, tanggal lokal, range inline error, semua sesi per hari, agregat berbobot.
+ReadOnlyProfile: identitas dan perangkat hanya dari sumber yang diizinkan; tidak ada form edit nama/perangkat.
+SyncControl: navbar pada semua route. Demo menunjukkan idle -> busy -> selesai simulasi tanpa mengubah status Garmin menjadi terhubung. Produksi harus mendukung disconnected, job queued/running, last success, failure dan retry; tidak menjalankan sync saat secret/izin tidak valid.
+
+STRUKTUR UI YANG DISEPAKATI
+Target & event berada di Rencana Latihan. Coach fokus evaluasi/percakapan. Koneksi berada di Pengaturan. Avatar membuka My Profile read-only. Bagian Privasi & data dan tombol reset semua demo dihapus dari tampilan sesuai permintaan; kewajiban kontrol privasi backend tetap di PRD.
+
+DESIGN SYSTEM LIVE
+Buka Design system di sidebar: swatch, typography, spacing/radius, button, sync demo, pilihan tab, metric states, coach pattern, chart legend, form error/disabled, notice, empty state, toast, dan kontrak komponen. Sebagian state adalah spesifikasi berikutnya, bukan fungsi backend yang sudah selesai.
+
+NEXT.JS HANDOFF
+Bangun komponen pada app/components/ui dan app/components/training, import CSS variables global; token sumber tetap netral framework. Gunakan JavaScript/JSX, Next.js App Router + Route Handlers. Jangan mengirim token Garmin/AI ke browser. Prototype ini masih HTML/CSS/JS, belum migrasi Next.js.
+
+AKSESIBILITAS & QA
+Target WCAG 2.2 AA: kontras pasangan token utama >=4.5:1, fokus terlihat, label form, keyboard, status live, reduced motion, tabel alternatif chart. Orange memakai dark text. Audit menyeluruh dan verifikasi lintas browser masih menjadi gate produksi. HTML template checks bukan pengganti screenshot/browser QA.
+
+REFERENSI FITUR MIGIOS (USULAN, BUKAN SCOPE BARU OTOMATIS)
+Tutorial jadwal https://www.youtube.com/watch?v=CkLgDKTaBEk (transkrip otomatis ditinjau): kalender hari/minggu/bulan, panel agenda dan perlu perhatian, filter, perubahan jadwal.
+Untuk Ritme: kalender actual+planned; panel sesi perlu perhatian (data belum lengkap atau rencana bentrok); jejak perubahan rencana. Hindari memindahkan fitur absensi member/kasir ke aplikasi pribadi.
+Tutorial progres https://www.youtube.com/watch?v=8MxAmwVznjM (transkrip otomatis ditinjau): riwayat pengukuran, filter, sumber alat, tren/perbandingan dan ekspor.
+Untuk Ritme: tren pace/HR per periode, sumber perangkat, perbandingan sesi sejenis dan ringkasan progres. Pengukuran tubuh tidak diasumsikan otomatis dari Garmin; ekspor adalah backlog lanjutan.
+
+BATAS
+Semua metrik, saran latihan, dan chat adalah data/skenario demo. Tidak ada login, koneksi Garmin, model AI, notifikasi atau rekomendasi medis nyata.

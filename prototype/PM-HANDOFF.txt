@@ -1,0 +1,235 @@
+GARMIN ASSISTENT / RITME — PM HANDOFF v0.3
+9 Desember 2026
+Draft untuk review; bukan kontrak API Garmin yang telah divalidasi.
+
+1. ANALISIS LARI & COACHING OTOMATIS · V0.2
+Permintaan pengguna: hasil lari per hari, pace dan HR per kilometer, lalu coach proaktif menyarankan jarak, pace, intensitas, dan persiapan event. Check-in tidak menjadi syarat analisis. Nama dan data yang tersedia dari Garmin tidak diminta ulang.
+
+Detail sesi
+
+Jarak; moving/timer/elapsed time terpisah; pace rata-rata; HR rata-rata dan maksimum bila tersedia; elevasi; cadence; durasi tiap zona sesuai konfigurasi pengguna; split kilometer; lap asli; grafik deret waktu jika tersedia. Angka hilang ditampilkan kosong dengan alasan, bukan diisi AI.
+
+Lap, split & perhitungan
+
+Lap manual tidak diasumsikan 1 km. Split 1 km diturunkan dari record jarak kumulatif dan timer aktif. Interpolasi batas split didokumentasikan; jeda, GPS reset/outlier, treadmill, lap mile, sensor hilang, dan segmen parsial terakhir harus diuji. Pace sesi = waktu timer / jarak, bukan rata-rata sederhana pace split. HR rata-rata memakai bobot durasi dengan coverage; max HR berasal dari sampel valid, bukan rata-rata split. Jangan menghitung waktu dalam zona atau pola HR per detik dari rata-rata split.
+
+Histori harian
+
+Daftar semua sesi per tanggal lokal, jarak dan durasi harian, tren mingguan, dan hasil evaluasi setelah tiap sesi. Jika ada beberapa sesi, agregasi memakai total jarak/waktu dan HR berbobot coverage. Bedakan hari istirahat terencana, hari tanpa aktivitas yang diketahui, dan sinkronisasi belum lengkap. Metrik tidur pagi dan pascalatihan diberi timestamp terpisah agar tidak salah urutan.
+
+Output coach
+
+Observasi faktual → perbandingan dengan baseline/sejenis → alasan → rekomendasi latihan berikutnya dengan jenis sesi, total km/durasi, warm-up, blok utama, cooldown, rentang pace, target HR/zona jika tervalidasi, kapan dievaluasi ulang, confidence, evidence_refs, dan versi. Pace dan HR dapat berbeda karena elevasi/cuaca; harus ditetapkan mana yang menjadi prioritas pada sesi tertentu. Jangan mengklaim diagnosis atau penyebab HR meningkat dari satu sesi.
+
+Data sync memicu analisis otomatis; tab tidak harus terbuka. Check-in hanya tambahan opsional. Field zona dan target pace membutuhkan baseline yang cukup; jika belum cukup, jelaskan keterbatasan dan terbitkan rekomendasi parsial tanpa angka HR/pace yang diada-adakan. AI menjelaskan fitur yang dihitung deterministik, bukan menghitung ulang deret sensor secara bebas.
+
+Tambahan data & API
+
+ActivityRecord: activity_id, timestamp_utc, distance_m?, timer_sec?, speed_m_s?, hr_bpm?, cadence_spm?, altitude_m?, source, quality. ActivityLap: index, start/end, distance_m, timer_sec, source. KilometerSplit: index, distance_m, timer_sec, pace_sec_km, hr_avg?, hr_max?, hr_coverage, cadence?, elevation_net_m?, derivation_version. HRZoneProfile: method, boundaries, unit, effective_at, source. DailyTrainingSummary dan WorkoutPrescription: version, evidence, targets dan target_priority.
+
+GET /api/activities?from=&to= mengembalikan semua sesi dan status coverage per tanggal. GET /api/activities/:id mengembalikan summary dan provenance. GET /api/activities/:id/splits?unit=km memisahkan lap asli dan split turunan. GET /api/activities/:id/streams?fields=distance,hr,speed menyertakan sampling/coverage dan pagination. GET /api/training/next mengembalikan rencana beserta alasan dan valid_until. Seluruh route terautentikasi dan memakai error contract yang sama.
+
+Acceptance criteria tambahan
+
+AC-R01: total split termasuk sisa 0.4 km cocok dengan jarak dan timer sesi dalam toleransi yang disepakati; pace dihitung berbobot jarak.
+
+AC-R02: file dengan lap mile/manual menghasilkan split km yang benar tanpa menyamakan lap dengan kilometer.
+
+AC-R03: HR terputus menampilkan coverage; tidak ada nilai 0 sebagai pengganti, tidak ada zona bila profil belum valid.
+
+AC-R04: replay sync menghasilkan satu evaluasi per activity+data_version+policy_version; pembaruan aktivitas menghasilkan revisi yang jelas.
+
+AC-R05: tanpa check-in atau target event, analisis tetap tersedia sesuai data. Event tersimpan tidak menghalangi sync.
+
+AC-R06: dua aktivitas dalam satu hari, hari tanpa data, timezone, pause dan split parsial tidak merusak agregat.
+
+AC-R07: saran memuat bukti, target prioritas, masa berlaku, dan fallback bila baseline kurang. Nilai HR/pace tidak disimpulkan dari kalori.
+
+AC-R08: kredensial invalid dan endpoint tanpa izin menampilkan recovery action tanpa membocorkan secret.
+
+Kontrak integrasi & sumber
+
+Garmin Activity API bisnis mendokumentasikan summary/FIT dan detail aktivitas; ini belum membuktikan cakupan Personal API pada akun pengguna. Spike wajib membuktikan akses record/lap/HR, format, limit, notifikasi dan perangkat nyata. Fallback impor FIT manual hanya dipertimbangkan jika akses API detail tidak tersedia dan scope disetujui.
+
+Garmin Activity API · Garmin FIT record/lap/session. Ditinjau 9 Desember 2026; ketersediaan payload nyata belum diuji.
+
+
+
+2. ONBOARDING MINIMAL & STACK DEVELOPMENT · V0.2
+Disepakati pengguna: Next.js frontend dengan backend JavaScript; Golang boleh sebagai alternatif. Usulan awal: Next.js App Router + Route Handlers JavaScript, PostgreSQL, worker/scheduler JavaScript untuk sync dan AI. Golang tidak menjadi dependensi awal. Versi Next.js dan provider infra/model dikunci saat implementasi setelah dokumentasi terbaru diperiksa.
+
+Onboarding: login privat → persetujuan Garmin/AI → hubungkan Garmin → impor field yang diizinkan → tampilkan ringkasan data dan status yang belum tersedia → target event opsional → dashboard dan analisis otomatis.
+
+Jangan minta nama, olahraga, HR, atau tidur yang sudah tersedia dari integrasi. Jangan menjanjikan seluruh profil tersedia dari API: lakukan capability mapping dan minta pelengkap hanya jika diperlukan untuk fungsi yang dipilih. Target event, tanggal, target finish opsional, dan ketersediaan latihan dapat diisi bila belum ada sumbernya. Hari spesifik dikumpulkan saat penjadwalan, bukan menghambat analisis.
+
+AC-O01: tidak ada field nama wajib; pengguna tanpa event tetap dapat mengakses analisis. AC-O02: penyimpanan target tidak menghapus field profil impor. AC-O03: missing field dan izin ditampilkan jelas; tidak ada koneksi pura-pura pada demo. AC-O04: tidak ada form secret Garmin di browser prototype.
+
+Status implementasi: v0.2 masih prototipe HTML/CSS/JavaScript untuk review; migrasi ke Next.js dan backend belum dilakukan. Halaman analisis memakai fixture, grafik rata-rata split, dan rencana ilustrasi; bukan engine personalisasi atau streaming sensor nyata.
+
+
+
+3. STRUKTUR NAVIGASI & PROFIL · KEPUTUSAN PENGGUNA
+Navigasi utama: Hari Ini, Analisis Lari, Rencana Latihan, dan Coach Pribadi. Rencana Latihan memiliki subnavigasi Jadwal latihan serta Target & event. Coach Pribadi fokus evaluasi dan percakapan. Target bukan bagian dari Pengaturan.
+
+Kanan atas: ikon Pengaturan membuka koneksi Garmin dan privasi. Avatar My Profile membuka profil serta perangkat dalam mode hanya lihat. Tidak ada form nama atau perangkat.
+
+Data profil/perangkat: hanya tampilkan identitas, model perangkat, serta last sync yang benar-benar dikembalikan sumber resmi dengan izin pengguna. Identitas aplikasi dan identitas Garmin dibedakan; jika API tidak menyediakan model perangkat, jangan mengarang atau mewajibkan input perangkat.
+
+Acceptance: My Profile tidak memiliki input editable; target dapat disimpan di Rencana Latihan; koneksi tidak muncul di form target; status tidak terhubung konsisten di profil dan pengaturan; navigasi dapat diakses keyboard dan menandai halaman aktif; tautan rencana menuju Target & event di Rencana Latihan.
+
+
+
+4. DESIGN SYSTEM 1.0 & PERUBAHAN UX V0.3
+Referensi visual: website company profile Migios, untuk aplikasi Ritme saja. Tidak dibuat landing page/pengenalan produk. Warna netral, aksen oranye, heading tegas, sidebar gelap, kartu data bersih dan ikon garis konsisten. Referensi fungsi: preview Running Forecast dan tutorial Migios tentang jadwal serta progres.
+
+Bagian Privasi & data dan tombol reset demo dihapus dari UI atas permintaan pengguna. Persyaratan privasi backend tetap ada di PRD. Sync manual tersedia di navbar, berlabel simulasi pada prototype, dengan busy dan completion state; tidak mengubah status Garmin menjadi terhubung.
+
+tokens.json adalah sumber token; npm run tokens menghasilkan tokens.css dan tokens.js. Design System di aplikasi memuat foundations, button, badge, metric ready/loading/missing, form validation, empty/error, coach pattern, serta handoff komponen untuk Next.js. Token pasangan utama diperiksa kontrasnya; audit aksesibilitas menyeluruh tetap diperlukan.
+
+Dari tutorial Migios: kalender hari/minggu/bulan, panel perlu perhatian, histori perubahan jadwal, dan tren/perbandingan pengukuran menjadi usulan backlog; bukan fitur backend baru yang sudah selesai. Prototipe masih HTML/CSS/JS, tidak ada integrasi Garmin atau AI nyata.
+
+
+
+5. RIWAYAT & FILTER TANGGAL · V0.2
+Kebutuhan pengguna: periode harian, mingguan, bulanan, tahunan, dan rentang tanggal bebas. Dashboard mengarah ke riwayat, dan setiap sesi dapat dibuka ke analisis split.
+
+Semantik: tanggal kalender memakai timezone pengguna, batas inklusif pada UI. Backend mengubahnya menjadi interval UTC [start, next-day-after-end) untuk query. Pekan dimulai Senin. Bulan dan tahun memakai kalender, bukan 30/365 hari bergulir; leap year dan pergantian tahun diuji.
+
+Isi: total km, jumlah sesi, hari dengan rekaman, moving time, pace agregat berbobot total jarak/waktu, daftar semua sesi, serta coverage sync. Agregat HR membutuhkan bobot durasi valid dan coverage; jangan merata-ratakan HR sesi secara sederhana. Jika dibutuhkan tren bulanan/tahunan, tampilkan bucket minggu/bulan hanya saat history coverage cukup.
+
+API: GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD&timezone=Asia%2FBangkok&cursor=...&limit=...; respons mencakup items, next_cursor, summary untuk seluruh query (bukan hanya halaman), coverage, dan last_sync_at. Validasi date dan range; range maksimum, limit, serta pagination ditetapkan berdasarkan API dan volume. Fetch terindeks dan agregasi server agar filter tahunan tidak mengunduh seluruh deret sensor.
+
+AC-H01: kelima mode memilih batas periode yang benar; minggu lintas bulan/tahun serta Februari leap year diuji. AC-H02: rentang terbalik ditolak dengan pesan inline, tanpa mengganti hasil filter sebelumnya. AC-H03: dua sesi pada tanggal sama tetap tampil; ringkasan tidak menghitung dobel saat pagination. AC-H04: data kosong tidak dilabeli istirahat otomatis; beda empty vs sync belum lengkap. AC-H05: angka summary dan detail konsisten termasuk split parsial dan pause. AC-H06: filter tanggal tersimpan ketika membuka detail dan kembali dalam sesi UI.
+
+Prototype: hanya tersedia 3 sesi sintetis pada 5, 7, dan 9 Desember 2026. Filter bekerja nyata terhadap fixture; data tahunan atau bulan lain tidak dibuat-buat. Tidak ada pagination/backend/coverage nyata atau chart tren multi-periode aktif.
+
+
+
+6. PRODUCT BRIEF & PRD
+Masalah: data Garmin tersebar dan belum memberi konteks harian yang menyatukan latihan, tidur, rasa lelah, makanan, serta persiapan event.
+
+Visi: asisten browser privat yang membantu satu pengguna mengambil keputusan latihan dan pemulihan melalui AI yang transparan terhadap kualitas data.
+
+Persona asumsi: pengguna dewasa dengan perangkat Garmin, berlatih rekreasional untuk event. Nama Ritme, olahraga awal lari, dan seluruh target adalah usulan yang perlu disetujui.
+
+Hasil utama: setelah sesi tersinkron, pengguna mendapat evaluasi berbasis data dan langkah berikutnya; setiap pagi mendapat ringkasan tidur/pemulihan; setiap minggu mendapat evaluasi persiapan event.
+
+Ukuran keberhasilan pilot (usulan): ≥95% job sinkronisasi yang valid selesai tanpa duplikasi; 100% rekomendasi menampilkan waktu data dan alasan; tidak ada angka metrik hilang yang diisi AI; pengguna memberi nilai kegunaan mingguan ≥4/5. Target waktu respons ditetapkan setelah pola API dan biaya divalidasi.
+
+
+
+7. SCOPE MVP & BATAS PRODUK
+P0 · wajib MVP | P1 · sesudah pilot | Di luar MVP | 
+Login satu pengguna; koneksi Garmin resmi; sync aktivitas detail, split dan tidur yang tersedia; check-in opsional; event tunggal; evaluasi pascalatihan; ringkasan harian; chat AI; alasan dan sumber; kontrol privasi | Jurnal makan terstruktur; ringkasan nutrisi; penyesuaian rencana mingguan; notifikasi opt-in; beberapa event; integrasi kalender | Diagnosis; jaminan pulih dalam jam pasti; pengukuran makanan otomatis; streaming sensor langsung; platform coach multiuser; kirim workout ke jam | 
+Browser adalah antarmuka. Backend dan scheduler tetap dibutuhkan agar data diproses ketika tab tertutup. “Setelah latihan” berarti setelah aktivitas tersedia melalui Garmin, bukan seketika saat tombol stop jam ditekan.
+
+Informasi makan dasar dan preferensi dapat dikumpulkan di P0; analisis asupan dari jurnal lengkap adalah P1. Jika prioritas nutrisi tinggi, PM perlu menukar scope sebelum sprint.
+
+
+
+8. USER FLOW & KEBUTUHAN LAYAR
+Masuk → persetujuan data & AI → koneksi Garmin → pilih olahraga, baseline & target event → sinkronisasi awal → dashboard → analisis otomatis → rekomendasi → tanya coach / lihat rencana.
+
+Sesudah latihan: aktivitas tersedia → sync terjadwal atau callback resmi jika didukung → deduplikasi → ambil konteks → evaluasi kualitas data → analisis → simpan rekomendasi → tampilkan di dashboard. Notifikasi hanya bila pengguna memilih dan kanal tersedia.
+
+Layar: onboarding/login; dashboard; detail sesi & rekomendasi; rencana event; chat; check-in; jurnal makan (P1); koneksi/profil; privasi. Prototipe menyediakan analisis lari, histori harian, rencana dengan target/event, Pengaturan, dan My Profile hanya lihat.
+
+State wajib: loading, belum ada data, sync terlambat, key kedaluwarsa, izin ditolak, AI gagal, offline, rekomendasi kedaluwarsa, data bertentangan.
+
+
+
+9. DATA DICTIONARY & INPUT YANG DIPERLUKAN
+Entity | Field inti | Sumber / aturan | 
+UserProfile | id, timezone, sport, experience, available_days, preferences, consent_version | Pengguna; alergi/keluhan opsional sensitif; minimalkan pengumpulan | 
+GarminConnection | user_id, secret_ref, status, last_sync_at, expires_at | Secret dienkripsi; token tidak dikirim ke browser/log | 
+Activity | provider_id, sport, started_at, duration_sec, distance_m, hr_avg?, load? | Garmin; unique(user_id, provider_id); field opsional boleh null | 
+DailyMetric | date_local, sleep_duration_sec?, resting_hr?, hrv_ms?, stress?, source, measured_at, received_at, quality | Garmin hanya jika endpoint dan perangkat mendukung; satuan eksplisit | 
+CheckIn | recorded_at, fatigue_1_5, soreness_1_5, mood?, symptoms?, notes? | Input pengguna; bukan diagnosis | 
+EventGoal | name, date_local, sport, distance_m?, target_time_sec?, priority | Input pengguna; tanggal harus valid dan mendatang saat onboarding | 
+FoodLog (P1) | eaten_at, items, portions?, water_ml?, estimate_source?, confidence? | Manual / integrasi terpisah; tidak diasumsikan dari Garmin | 
+Recommendation | trigger_id, type, explanation, actions[], evidence_refs[], confidence, missing_fields[], valid_until, model_version, policy_version | AI + validasi aturan; data sumber immutable snapshot | 
+SyncJob | id, cursor?, attempts, status, error_code, idempotency_key | Backend; mendukung retry dan audit tanpa konten sensitif | 
+Semua timestamp tersimpan UTC dan ditampilkan dalam timezone pengguna. Tanggal event dan agregat tidur memakai date lokal. Bedakan data hilang, nol, dan data terlambat. Retensi usulan: riwayat kesehatan 12 bulan, chat 90 hari; perlu persetujuan pengguna dan tinjauan legal untuk rilis komersial.
+
+
+
+10. STRUKTUR SISTEM & INTEGRASI
+Browser (UI + session cookie) ⇄ Backend API (auth, consent, validation)
+Backend ⇄ Garmin adapter ⇄ API resmi Garmin
+Scheduler / callback resmi → Queue → Sync worker → Normalized database
+Database + Check-in + Event → Context builder → Policy checks → AI provider → Output validator → Recommendation store → Browser
+
+Stack yang dipilih: Next.js App Router dengan JavaScript untuk UI/API (Route Handlers); PostgreSQL untuk data; queue/scheduler terkelola; secret manager untuk kredensial; provider AI melalui adapter server. Keputusan hosting, model, dan auth masih terbuka. Prototipe ini HTML/CSS/JS tanpa backend.
+
+Garmin: validasi akses Personal API untuk satu pengguna; petakan endpoint nyata, history/backfill, satuan, rate limit, masa berlaku key/token, dan izin. Callback tidak diasumsikan tersedia; gunakan polling terjadwal sesuai limit resmi bila perlu. Program bisnis harus ditinjau ulang bila multiuser/komersial.
+
+Reliability: idempotensi aktivitas dan rekomendasi, exponential backoff + jitter untuk 429/5xx, penanganan auth expired, dead-letter job, monitoring sync lag dan biaya AI, audit akses, backup serta uji restore.
+
+Privasi: akun privat, HTTPS, HttpOnly/Secure session, otorisasi per pengguna, secret server-only, sanitasi input, rate limiting, izin pemrosesan oleh AI, pengaturan retensi dan penghapusan data lokal. Penghapusan juga mencakup penyedia sesuai kemampuan kontraknya.
+
+
+
+11. KONTRAK API INTERNAL · DRAFT V0.1
+Kontrak berikut adalah API aplikasi yang diusulkan, bukan endpoint Garmin. Semua endpoint memerlukan session kecuali callback penyedia yang diverifikasi.
+
+Method & path | Input → hasil | 
+POST /api/garmin/connect | Credential melalui kanal backend aman → {status, connection_id}; tidak mengembalikan secret | 
+POST /api/sync | Idempotency-Key → 202 {job_id, status}; limit per pengguna | 
+GET /api/dashboard?date=YYYY-MM-DD | {metrics[], last_sync_at, freshness, recommendations[]} | 
+POST /api/check-ins | {fatigue, soreness, symptoms?, recorded_at} → 201 {id} | 
+POST /api/events | {name, date_local, sport, distance_m?, target_time_sec?} → 201 {id} | 
+POST /api/coach/messages | {conversation_id?, text} → {message_id, text, evidence[], confidence, missing_fields[]} | 
+GET /api/recommendations/:id | {type, explanation, actions[], evidence[], generated_at, valid_until} | 
+POST /api/food-logs (P1) | {eaten_at, items[], portions?, water_ml?} → 201 {id} | 
+DELETE /api/me/data | Verifikasi sesi terbaru + konfirmasi → 202 {deletion_job_id} | 
+{ "error": { "code": "GARMIN_AUTH_EXPIRED", "message": "Hubungkan ulang Garmin", "retryable": false, "request_id": "…" } }
+
+Status: 400 input salah, 401 belum login, 403 akses ditolak, 404 tidak ditemukan, 409 duplikat/konflik, 422 konteks tidak valid, 429 limit, 503 layanan sementara gagal. Schema OpenAPI formal dibuat setelah spike integrasi mengunci field.
+
+
+
+12. SPESIFIKASI PERILAKU AI COACH
+Trigger: aktivitas baru yang selesai disinkronkan, ringkasan pagi setelah data tidur tersedia, check-in baru, perubahan target event, atau pertanyaan pengguna. Setiap trigger memiliki kunci idempotensi.
+
+Konteks: aktivitas terakhir, baseline historis bila cukup, kualitas/kesegaran data, tidur beberapa malam, metrik pemulihan yang didukung, jadwal event, preferensi, check-in, dan jurnal makan jika tersedia.
+
+Kebutuhan | Perilaku yang diterima | 
+“Istirahat berapa jam?” | Gunakan metrik recovery resmi bila tersedia dan sesuai; tampilkan sumber, waktu ukur, dan batasnya. Estimasi model harus berlabel, disertai alasan dan syarat evaluasi ulang. Tanpa dasar yang cukup, jangan menghasilkan angka jam; minta konteks atau tawarkan evaluasi ulang. | 
+“Bagaimana tubuhku?” | Ringkas indikator dan check-in, bukan klaim mengetahui kondisi tubuh secara menyeluruh. Tampilkan data bertentangan dan data hilang. | 
+“Tidurku cukup?” | Bandingkan tren dengan target pribadi dan konteks; jangan menyimpulkan dari satu malam atau menyamakan sleep score dengan diagnosis. | 
+“Persiapan event?” | Kumpulkan jarak, tanggal, baseline, target, hari tersedia, dan keluhan. Susun rencana yang dapat ditinjau dan disesuaikan; perubahan besar meminta persetujuan pengguna. | 
+“Asupan makan?” | Minta catatan makan dan porsi; tandai estimasi. Jangan menganggap kalori jam setara kebutuhan makan pasti atau mengarang makanan yang belum dicatat. | 
+Format output: observasi → alasan → tindakan yang disarankan → kapan ditinjau ulang → confidence + sumber + data yang kurang. Confidence awal memakai kategori rendah/sedang/tinggi berdasarkan aturan kualitas data, bukan angka probabilitas buatan model.
+
+Policy: tidak mendiagnosis, meresepkan obat, atau menjamin pemulihan. Keluhan berisiko harus memicu respons yang telah ditinjau klinisi dan menghentikan saran latihan intens. Log makanan/aktivitas diperlakukan sebagai data tidak tepercaya untuk mencegah prompt injection. Validasi schema dan provenance dilakukan di server; output tidak valid memakai fallback aman.
+
+Evaluasi sebelum pilot: dataset sintetis mencakup cukup data, tidur hilang, sync usang, outlier, lelah meski metrik baik, keluhan, key expired, dan prompt injection. Gerbang: tidak mengarang metrik, tidak memberi jam pasti tanpa dasar, bukti benar, bahasa sesuai, dan penanganan red flag lolos review ahli.
+
+
+
+13. BACKLOG, ACCEPTANCE CRITERIA & DEFINITION OF DONE
+Item | Acceptance criteria inti | 
+SP-01 · Spike Garmin | Akun uji berhasil auth; sample payload tersanitasi; endpoint/limit/latensi/metrik tersedia dicatat; ketersediaan callback diuji; fallback polling disepakati. | 
+US-01 · Koneksi privat | Login dan consent wajib; secret tidak ada di bundle/log; key gagal dan kedaluwarsa menampilkan aksi pemulihan; pengguna dapat memutus koneksi. | 
+US-02 · Sync pascalatihan | Aktivitas identik dua kali menghasilkan satu record dan satu evaluasi; 429 diuji retry; kegagalan terlihat; sumber dan waktu data tampil. | 
+US-03 · Ringkasan tidur | Data hilang tampil “belum tersedia”; satuan dan tanggal lokal benar; target profil tersimpan; tidak ada nilai pengganti yang dibuat AI. | 
+US-04 · Check-in & coach | Check-in masuk konteks berikutnya; respons berisi alasan/sumber; data kurang menghasilkan pertanyaan; kegagalan AI memberi retry; tidak menampilkan respons lama sebagai baru. | 
+US-05 · Persiapan event | Target valid dan baseline dikumpulkan; jadwal tidak tumpang tindih; perubahan target memperbarui konteks; penyesuaian besar ditinjau pengguna. | 
+US-06 · Hapus data | Penghapusan dikonfirmasi, job terpantau, record dan secret terkait dibuang sesuai kebijakan; backup retention dijelaskan. | 
+Urutan implementasi: validasi PRD + spike Garmin → auth/consent/schema → sync + dashboard → check-in + AI eval → event planning → evaluasi keamanan/AI + pilot → nutrisi dan notifikasi P1. Estimasi tanggal diberikan setelah kapasitas tim dan hasil spike diketahui.
+
+Definition of Done: code review, migrasi + rollback, tes kontrak API, tes auth/idempotensi/timezone/missing data, evaluasi AI, QA mobile/keyboard, tidak ada secret di client/log, error monitoring, biaya/limit, dokumentasi operasi dan demo acceptance ke pemilik produk.
+
+
+
+14. DECISION LOG & PERTANYAAN PM YANG BELUM DIPUTUSKAN
+Status | Keputusan / pemilik | 
+Permintaan pengguna | Browser; penggunaan pribadi; Garmin; AI recovery, tidur, makanan dan persiapan event. | 
+Usulan desain | Nama Ritme; tema terang + ink/teal/lime; fokus awal lari; satu event aktif. Pemilik: pengguna/PM. | 
+Belum diputuskan | Model Garmin dan akses Personal API; olahraga/event aktual; baseline dan target; field metrik nyata. Pemilik: pengguna + engineer. | 
+Belum diputuskan | Provider AI, hosting, anggaran bulanan, retensi, notifikasi, kebutuhan jurnal makan P0/P1. Pemilik: PM + engineer. | 
+Perlu validasi ahli | Kebijakan saran pemulihan, red flag, nutrisi, dan rencana latihan sebelum dipakai nyata. Pemilik: ahli olahraga/kesehatan + PM. | 
+Gate siap sprint: scope P0 disetujui, akses Garmin dibuktikan, schema payload dan API internal dikunci, desain critical flows/state direview, acceptance criteria dapat diuji, pemilik dan dependensi setiap backlog ditetapkan.
+
+Status prototipe: navigasi, analisis lari dengan split, histori, target event, profil/perangkat hanya lihat, pengaturan, penanda sesi, dan chat skenario berjalan lokal. Tidak ada login, backend, sinkronisasi Garmin, panggilan model AI, notifikasi, atau algoritme pemulihan aktif. State komponen yang belum dibuat tercatat di design system.
+

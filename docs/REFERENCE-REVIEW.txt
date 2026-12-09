@@ -1,0 +1,69 @@
+GARMIN ASSISTENT — REVIEW REFERENSI RUNNING FORECAST
+Tanggal: 9 Desember 2026
+Referensi: https://run.mrians.my.id/
+Status: preview publik ditinjau lewat browser; tidak login dan tidak menguji backend atau sinkronisasi nyata.
+
+1. YANG TERLIHAT DI PREVIEW
+- Overview: readiness, panduan latihan hari ini, durasi/intensitas, alasan berdasarkan recovery dan beban mingguan, grafik beban aktual+rencana.
+- Calendar: rencana dan aktivitas pada kalender, termasuk recovery, base run, strength, tempo, rest dan long run; membuka aktivitas diarahkan ke metrik, chart, split dan analisis.
+- Goal: nama event, tanggal, target finish dan jadwal latihan.
+- Detail: preview detail strength dengan durasi, set, repetisi dan HR; teks kalender menjelaskan detail metrik/chart/split. Detail lari nyata di balik login belum dilihat.
+- AI Chat: contoh percakapan tentang recovery, dengan riwayat chat dijelaskan pada landing page. Belum diuji sebagai model AI aktif.
+- Predictions: contoh estimasi 5K, 10K, half marathon, VDOT dan narasi analisis harian.
+- Race Lab: contoh simulator event, pace, rentang finish, fueling, what-if dan race mode.
+- Landing page juga menampilkan personal best, flyover video dan sharing Strava. Ini adalah tampilan/klaim publik, bukan hasil verifikasi implementasi.
+
+2. ACUAN YANG DIAMBIL UNTUK GARMIN ASSISTENT
+A. Dashboard berpusat pada keputusan berikutnya: latihan apa hari ini, berapa km/durasi, target pace/zona HR bila tervalidasi, dan alasan. Metrik pendukung ditempatkan di bawah tindakan utama.
+B. Evaluasi pascalatihan muncul setelah sync, tanpa mewajibkan percakapan atau check-in. Chat dipakai untuk pendalaman.
+C. Kalender menggabungkan rencana dan aktivitas aktual, dengan status completed/skipped/adjusted/rest planned dan data belum lengkap yang dibedakan.
+D. Sesi dapat dibuka ke detail pace/HR, split kilometer, chart, dan analisis yang menyebut data sumber.
+E. Target event menjadi konteks rencana dan perubahan latihan berikutnya.
+F. Prediksi event dan simulasi menjadi fitur lanjutan setelah kualitas data dan rencana inti terbukti.
+
+3. NAVIGASI FINAL TETAP MENGIKUTI KEPUTUSAN PENGGUNA
+Hari Ini: panduan otomatis, evaluasi sesi terbaru, ringkasan kondisi berdasarkan data tersedia.
+Analisis Lari: detail sesi, split pace/HR per kilometer, pola dan alasan rekomendasi.
+Riwayat Latihan: harian, mingguan, bulanan, tahunan, dan custom date range; semua sesi per tanggal.
+Rencana Latihan: Jadwal latihan + Target & event. Kalender memuat actual dan planned.
+Coach Pribadi: evaluasi dan percakapan berbasis konteks latihan.
+Pengaturan (ikon kanan atas): koneksi Garmin dan privasi.
+My Profile (avatar kanan atas): profil serta perangkat hanya lihat, sebatas data yang disediakan akun/API.
+
+Tidak menyalin seluruh menu referensi menjadi navigasi utama. Tidak mengubah keputusan target ke Coach atau ke Pengaturan.
+
+4. GAP TERHADAP PROTOTYPE v0.2 DAN PRIORITAS DEVELOPMENT
+P0-REF-01 — Guidance-first dashboard
+  Prototype saat ini memiliki ringkasan dan sesi demo; belum ada rekomendasi personal nyata.
+  Implementasi: kartu guidance terstruktur berisi session_type, distance/duration, warmup/main/cooldown, pace_range, hr_target jika tersedia, target_priority, rationale, evidence_refs, generated_at dan valid_until.
+  Acceptance: data kurang menghasilkan output parsial yang jelas; AI tidak mengarang metrik atau target numerik tanpa dasar; panduan kedaluwarsa tidak ditampilkan sebagai terbaru.
+
+P0-REF-02 — Calendar actual + planned
+  Prototype saat ini memiliki pemilih hari contoh dan histori filter; belum kalender adaptif backend.
+  Implementasi: kalender dengan planned session dan actual activity terpisah tetapi dapat dipasangkan, beberapa sesi per hari, timezone, dan penjelasan perubahan rencana.
+  Acceptance: sinkronisasi ulang tidak menggandakan aktivitas; completed tidak berarti seluruh rencana terpenuhi tanpa matching rule; planned rest tidak disimpulkan dari ketiadaan data; filter periode dan target event tetap dapat diakses di Rencana Latihan.
+
+P0-REF-03 — Activity-to-next-workout loop
+  Prototype memiliki split, chart rata-rata split, fixture HR hilang dan format latihan berikutnya.
+  Implementasi: detail record/lap nyata -> split/feature deterministik -> evaluasi AI dengan bukti -> usulan sesi berikutnya -> kalender.
+  Acceptance: partial split, pause, coverage HR, lap manual/mile, agregasi multi-sesi dan idempotensi lolos uji; check-in tetap opsional; perubahan rencana memiliki versi/alasan.
+
+P1-REF-04 — Performance & personal best
+  Belum diimplementasikan.
+  Pertimbangkan best effort yang diverifikasi dari distance/time stream, kurva progres, prediksi event berbentuk estimasi dengan metode dan confidence yang dijelaskan. Jangan menyamakan pace split tercepat dengan personal best event atau mengklaim metode prediksi referensi telah tersedia dari API.
+
+P1-REF-05 — Event preparation
+  Prototype memiliki input target dan spesifikasi persiapan event.
+  Kembangkan pacing strategy, taper/pekan event, checklist, simulasi skenario dan fueling terpersonalisasi setelah input, aturan, serta review ahli memadai. Cuaca/elevasi hanya dipakai jika ada sumber yang valid.
+
+P2 — Flyover video, publikasi Strava, dan bilingual UI
+  Fitur tambahan; tidak dimasukkan otomatis ke MVP. Sharing publik memerlukan tindakan/izin eksplisit pengguna dan perlindungan lokasi.
+
+5. BATAS REFERENSI DAN KEPUTUSAN TEKNIS
+- Preview memberi contoh pengalaman produk, bukan bukti endpoint Garmin mana yang dapat kita gunakan.
+- Model perangkat, nama akun, readiness, recovery dan data detail harus di-capability-map pada API yang benar-benar didapat. Hindari menjanjikan semuanya tersedia di Personal API.
+- Stack development tetap Next.js App Router + backend JavaScript/Route Handlers, PostgreSQL dan background worker/scheduler JavaScript; Golang merupakan alternatif, bukan dependensi wajib.
+- Prototype v0.2 masih HTML/CSS/JavaScript. Review ini belum menambahkan kalender adaptif, prediksi, Race Lab, atau integrasi backend.
+- Arah visual mengambil hierarki informasi dan pola interaksi. Branding, copy, asset dan tampilan referensi tidak disalin mentah.
+
+Dokumen ini melengkapi PM-HANDOFF.txt v0.2; keputusan navigasi pengguna tetap berlaku. Seluruh backlog baru adalah usulan untuk review scope, bukan fitur yang telah selesai dibuat.
