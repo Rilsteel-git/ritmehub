@@ -35,7 +35,18 @@ export type Database = {
     Tables: {
       activities: {
         Row: ActivityRow
-        Insert: WithDefaults<ActivityRow, 'id' | 'sport' | 'started_at' | 'distance_m' | 'duration_s' | 'avg_hr' | 'source' | 'raw_summary' | 'synced_at'>
+        Insert: WithDefaults<
+          ActivityRow,
+          | 'id'
+          | 'sport'
+          | 'started_at'
+          | 'distance_m'
+          | 'duration_s'
+          | 'avg_hr'
+          | 'source'
+          | 'raw_summary'
+          | 'synced_at'
+        >
         Update: Partial<ActivityRow>
         Relationships: []
       }
