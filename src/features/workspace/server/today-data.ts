@@ -8,7 +8,7 @@ import { readTargets } from './goals-store'
 import { loadPlanData, planForGoal } from './plan-data'
 
 /** Today's decision for the Today page, from the same inputs and the same code as the plan page. Null without Garmin. */
-export async function loadTodayPanel(today: string) {
+export async function loadTodayPanel(today: string, day = today) {
   if (!isSupabaseConfigured()) return null
   const session = await ownerSession()
   if (!session.ok) return null
@@ -24,8 +24,8 @@ export async function loadTodayPanel(today: string) {
       day: 'numeric',
       month: 'long',
       timeZone: 'UTC',
-    }).format(new Date(`${today}T00:00:00Z`)),
-    view: decideToday({ daily: data.daily, activities: data.activities, checkins, plan, today }),
+    }).format(new Date(`${day}T00:00:00Z`)),
+    view: decideToday({ daily: data.daily, activities: data.activities, checkins, plan, today, day }),
     paces: plan?.paces ?? null,
   }
 }

@@ -1,5 +1,6 @@
 import 'server-only'
 import type { User } from '@supabase/supabase-js'
+import { cache } from 'react'
 import { isSupabaseConfigured } from '@/lib/env/public'
 import { getOwnerUserId } from '@/lib/env/server'
 import type { ApiError } from '@/lib/http'
@@ -10,8 +11,11 @@ export type OwnerSession = { ok: true; supabase: SupabaseServerClient; user: Use
 
 const fail = (code: ApiError['code'], message: string): OwnerSession => ({ ok: false, error: { code, message } })
 
-/** Resolves the signed-in user and confirms it is the single configured owner. */
-export async function ownerSession(): Promise<OwnerSession> {
+/**
+ * Resolves the signed-in user and confirms it is the single configured owner. Cached per request: the layout, the page
+ * guard and the page loaders all ask, and each uncached ask is a round trip to Supabase Auth.
+ */
+export const ownerSession = cache(async (): Promise<OwnerSession> => {
   if (!isSupabaseConfigured()) return fail('not_configured', 'Supabase belum dikonfigurasi.')
   const owner = getOwnerUserId()
   if (!owner) return fail('not_configured', 'RITME_OWNER_USER_ID belum diatur.')
@@ -23,12 +27,12 @@ export async function ownerSession(): Promise<OwnerSession> {
   if (error || !user) return fail('unauthenticated', 'Masuk terlebih dahulu.')
   if (user.id !== owner) return fail('forbidden', 'Akun ini tidak memiliki akses.')
   return { ok: true, supabase, user }
-}
+})
 
 /** Who is signed in: the owner (or any user when no owner is set), someone else, or nobody. */
 export type Viewer = 'owner' | 'other' | 'anonymous'
 
-export async function currentViewer(): Promise<Viewer> {
+export const currentViewer = cache(async (): Promise<Viewer> => {
   // Without Supabase nobody can sign in, so the app stays closed.
   if (!isSupabaseConfigured()) return 'anonymous'
   const supabase = await createSupabaseServerClient()
@@ -38,7 +42,7 @@ export async function currentViewer(): Promise<Viewer> {
   if (!user) return 'anonymous'
   const owner = getOwnerUserId()
   return owner && user.id !== owner ? 'other' : 'owner'
-}
+})
 
 /**
  * Page guard for signed-in screens. Returns where to redirect (the login page, remembering

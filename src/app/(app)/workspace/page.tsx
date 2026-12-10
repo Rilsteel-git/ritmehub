@@ -5,7 +5,7 @@ import { garminState, listDaily } from '@/features/garmin/state'
 import LiveDashboard from '@/features/workspace/components/LiveDashboard'
 import LegacyHashRedirect from '@/features/workspace/components/LegacyHashRedirect'
 import { routes } from '@/features/workspace/nav'
-import ReadinessPanel from '@/features/workspace/components/ReadinessPanel'
+import ReadinessCard from '@/features/workspace/components/ReadinessCard'
 import { todayIso } from '@/features/workspace/plan'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { loadTodayPanel } from '@/features/workspace/server/today-data'
@@ -43,11 +43,7 @@ export default async function DashboardPage() {
         daily={daily}
         recent={recent.data ?? []}
         thisWeek={thisWeek.data ?? []}
-        top={
-          panel && (
-            <ReadinessPanel view={panel.view} paces={panel.paces} back={routes.dashboard} dateLabel={panel.dateLabel} />
-          )
-        }
+        readiness={panel && <ReadinessCard view={panel.view} paces={panel.paces} dateLabel={panel.dateLabel} />}
       />
     </>
   )

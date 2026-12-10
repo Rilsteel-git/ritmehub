@@ -10,7 +10,7 @@ export default function LoadChart({ load }: { load: ReturnType<typeof weeklyLoad
     return (
       <section
         aria-label="Beban latihan"
-        className="mb-6 flex items-start gap-3 rounded-2xl border border-dashed border-[#b7cbc0] bg-ws-surface px-5 py-4 text-[13px] leading-relaxed text-ws-text-muted"
+        className="flex items-start gap-3 rounded-2xl border border-dashed border-[#b7cbc0] bg-ws-surface px-5 py-4 text-[13px] leading-relaxed text-ws-text-muted"
       >
         <Icon name="activity" className="mt-0.5 size-4 shrink-0" />
         <span>
@@ -36,7 +36,7 @@ export default function LoadChart({ load }: { load: ReturnType<typeof weeklyLoad
   return (
     <section
       aria-label="Beban latihan 7 hari dibanding rata-rata 4 pekan"
-      className="mb-6 rounded-2xl border border-ws-border bg-ws-surface p-5 sm:p-[26px]"
+      className="rounded-2xl border border-ws-border bg-ws-surface p-5 sm:p-[26px]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
