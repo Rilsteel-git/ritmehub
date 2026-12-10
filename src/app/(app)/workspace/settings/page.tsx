@@ -70,7 +70,8 @@ export default async function SettingsPage() {
               <p className="mt-1 text-ws-text-muted">
                 Kamu biasanya bangun sekitar {formatClock(wake.wake)} (rata-rata {wake.nights} malam terakhir). Sync
                 paling pas sekitar <strong className="text-ws-text">{formatClock(wake.sync)}</strong>, saat tidur, HRV,
-                dan Body Battery pagi sudah lengkap. Jam harus sudah tersinkron ke Garmin Connect di ponsel dulu.
+                dan Body Battery pagi sudah lengkap. Jam ke Garmin Connect biasanya sudah otomatis lewat ponsel; ini jam
+                untuk Ritme menarik data dari akun Garmin-mu.
                 {wake.nights < 3 && ' Datanya baru sedikit, jadi angka ini bisa berubah.'}
               </p>
             ) : (
