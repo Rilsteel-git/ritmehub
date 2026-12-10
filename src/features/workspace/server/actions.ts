@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
-import { verifyApiKey } from '@/features/garmin/personal-api'
+import { deleteGarminKey, readGarminKey, saveGarminKey } from '@/features/garmin/key-store'
+import { GarminKeyRejected, verifyApiKey } from '@/features/garmin/personal-api'
 import { syncAll } from '@/features/garmin/sync'
 import { isSupabaseConfigured } from '@/lib/env/public'
-import { getGarminApiKey } from '@/lib/env/server'
 import { addQuestion, applyTargets, AVAILABLE_DAYS, FINISH_PATTERN, GOALS } from '../demo'
 import { validDay } from '../history'
 import { routes } from '../nav'
@@ -64,19 +64,35 @@ export async function clearCoach() {
 
 export type SyncResult = { ok: boolean; message: string } | null
 
-/** Checks the server's Garmin key against Garmin and, if Garmin accepts it, records the connection. */
-export async function connectGarmin(): Promise<SyncResult> {
+/**
+ * Connects Garmin with a key the owner pastes in Settings. Garmin must accept the key first; only then is it stored
+ * encrypted (Supabase Vault) and the connection recorded. The key is never returned, logged or kept in the browser.
+ */
+export async function connectGarmin(key: string): Promise<SyncResult> {
   await requireWorkspace(routes.settings)
   if (!isSupabaseConfigured()) return { ok: false, message: 'Mode demo. Garmin belum bisa dihubungkan.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
-  const key = getGarminApiKey()
-  if (!key) return { ok: false, message: 'Key Garmin belum dipasang di server. Ikuti langkah di bawah.' }
+  const apiKey = key.trim()
+  if (apiKey.length < 20 || /\s/.test(apiKey))
+    return { ok: false, message: 'Tempel key Garmin yang lengkap, tanpa spasi.' }
   try {
-    await verifyApiKey(key)
+    await verifyApiKey(apiKey)
   } catch (error) {
-    console.error('Garmin connect failed:', error instanceof Error ? error.message : 'Unknown error')
-    return { ok: false, message: 'Garmin menolak key. Periksa masa berlaku dan isi key, lalu coba lagi.' }
+    console.error('Garmin connect failed:', error instanceof GarminKeyRejected ? 'key rejected' : 'Garmin unreachable')
+    return {
+      ok: false,
+      message:
+        error instanceof GarminKeyRejected
+          ? 'Garmin menolak key. Periksa isinya dan masa berlakunya, lalu coba lagi.'
+          : 'Garmin belum bisa dihubungi. Coba lagi sebentar lagi.',
+    }
+  }
+  try {
+    await saveGarminKey(session.supabase, apiKey)
+  } catch {
+    console.error('Garmin key could not be stored')
+    return { ok: false, message: 'Key valid, tapi gagal disimpan. Coba lagi.' }
   }
   const { error } = await session.supabase.from('garmin_connections').upsert({ user_id: session.user.id })
   if (error) {
@@ -87,11 +103,17 @@ export async function connectGarmin(): Promise<SyncResult> {
   return { ok: true, message: 'Garmin terhubung.' }
 }
 
-/** Forgets the connection. The key stays in the server environment; remove it there to revoke access fully. */
+/** Removes the stored key and the connection. Data already synced stays. */
 export async function disconnectGarmin(): Promise<SyncResult> {
   await requireWorkspace(routes.settings)
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
+  try {
+    await deleteGarminKey(session.supabase)
+  } catch {
+    console.error('Garmin key could not be deleted')
+    return { ok: false, message: 'Koneksi belum bisa diputus. Coba lagi.' }
+  }
   const { error } = await session.supabase.from('garmin_connections').delete().eq('user_id', session.user.id)
   if (error) {
     console.error('Garmin disconnect failed:', error.message)
@@ -107,10 +129,12 @@ export async function syncGarmin(): Promise<SyncResult> {
   if (!isSupabaseConfigured()) return { ok: false, message: 'Mode demo. Garmin belum terhubung.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
-  const key = getGarminApiKey()
-  if (!key || !(await isGarminConnected(session.supabase, session.user.id)))
+  if (!(await isGarminConnected(session.supabase, session.user.id)))
     return { ok: false, message: 'Garmin belum terhubung. Hubungkan di Pengaturan.' }
+  const key = await readGarminKey(session.supabase)
+  if (!key) return { ok: false, message: 'Key Garmin belum tersimpan. Tempel key di Pengaturan.' }
   const result = await syncAll(session.supabase, session.user.id, key)
+  if (result.keyRejected) return { ok: false, message: 'Key Garmin ditolak atau kedaluwarsa. Ganti key di Pengaturan.' }
   if (!result.ok) return { ok: false, message: 'Sinkronisasi gagal. Periksa koneksi Garmin.' }
   revalidatePath('/workspace', 'layout')
   const parts = [

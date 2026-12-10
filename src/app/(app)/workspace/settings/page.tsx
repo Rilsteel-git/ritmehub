@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
-import { Card, CardHead, Note, Notice, PageIntro, Pill } from '@/features/workspace/components/ui'
+import { Card, CardHead, Note, PageIntro, Pill } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
 import GarminConnection from '@/features/workspace/components/GarminConnection'
-import { getGarminApiKey } from '@/lib/env/server'
 import { isSupabaseConfigured } from '@/lib/env/public'
 
 export const metadata: Metadata = { title: 'Pengaturan' }
@@ -19,9 +18,7 @@ const DATA = [
 
 export default async function SettingsPage() {
   await requireWorkspace(routes.settings)
-  // Only whether a key exists is used; the value never leaves the server.
-  const keyInstalled = getGarminApiKey() !== null
-  // "Connected" means the owner pressed Hubungkan and Garmin accepted the key, not just that a key is present.
+  // "Connected" means the owner pasted a key and Garmin accepted it; the key itself stays encrypted on the server.
   let connected = false
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
@@ -46,22 +43,18 @@ export default async function SettingsPage() {
           tidak perlu diisi ulang.
         </p>
         <GarminConnection connected={connected} />
-        {!connected && !keyInstalled && (
-          <div className="mt-5">
-            <Notice tone="info">
-              Key Garmin belum dipasang di server. Buat Personal API key di Garmin Connect, lalu isi variabel{' '}
-              <code>GARMIN_PERSONAL_API_KEY</code> di server (lihat README). Jangan memasukkan API key ke browser.
-            </Notice>
-            <a
-              className="text-[14px] font-semibold text-ws-green underline underline-offset-4"
-              href="https://developer.garmin.com/gc-developer-program/personal/personal-faq/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Dokumentasi Garmin
-            </a>
-          </div>
-        )}
+        <p className="mt-4 text-[13px] text-ws-text-muted">
+          Buat key di Garmin Connect (pengaturan akun, Personal API), lalu tempel di atas. Key disimpan terenkripsi dan
+          tidak pernah ditampilkan lagi. Saat key kedaluwarsa, tempel yang baru di sini.{' '}
+          <a
+            className="font-semibold text-ws-green underline underline-offset-4"
+            href="https://developer.garmin.com/gc-developer-program/personal/personal-faq/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Dokumentasi Garmin
+          </a>
+        </p>
         <ul className="mt-6 divide-y divide-ws-border border-t border-ws-border">
           {DATA.map(item => (
             <li key={item} className="flex justify-between gap-4 py-4 text-[14px]">

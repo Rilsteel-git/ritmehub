@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { formatDay } from '@/features/garmin/format'
+import { readGarminKey } from '@/features/garmin/key-store'
 import { fetchProfileSettings, type GarminProfileSettings } from '@/features/garmin/personal-api'
 import { garminState, listDaily } from '@/features/garmin/state'
-import { getGarminApiKey } from '@/lib/env/server'
 import { buttonClass, Card, CardHead, EmptyState, Note, PageIntro, twoCols } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { requireWorkspace } from '@/features/workspace/server/guard'
@@ -27,7 +27,7 @@ export default async function ProfilePage() {
   await requireWorkspace(routes.profile)
   const garmin = await garminState()
   const daily = garmin.connected ? await listDaily(garmin.supabase, garmin.userId) : []
-  const key = getGarminApiKey()
+  const key = garmin.connected ? await readGarminKey(garmin.supabase) : null
   let settings: GarminProfileSettings | null = null
   if (garmin.connected && key) {
     try {
