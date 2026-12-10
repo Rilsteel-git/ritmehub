@@ -13,7 +13,7 @@ import { validDay } from '../history'
 import { routes } from '../nav'
 import { readDemoState, writeDemoState } from './demo-store'
 import { deleteAiKey, saveAiKey } from '@/features/ai/key-store'
-import { saveGoal } from './goals-store'
+import { deleteGoal, saveGoal, updateGoal } from './goals-store'
 import { refreshAiPlan } from './plan-data'
 import { todayIso } from '../plan'
 import { requireWorkspace } from './guard'
@@ -24,6 +24,8 @@ const text = (form: FormData, key: string) => {
   const value = form.get(key)
   return typeof value === 'string' ? value.trim() : ''
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function saveTargets(_: FormResult, form: FormData): Promise<FormResult> {
   await requireWorkspace('/workspace/plan/targets')
@@ -44,18 +46,47 @@ export async function saveTargets(_: FormResult, form: FormData): Promise<FormRe
     return { ok: false, message: 'Pilih jumlah hari latihan dari daftar.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
+  const editing = text(form, 'goalId')
+  if (editing && !UUID.test(editing)) return { ok: false, message: 'Target yang diubah tidak dikenal.' }
   let goalId: string
+  let isActive = true
   try {
-    goalId = await saveGoal(session.supabase, session.user.id, input)
+    if (editing) {
+      const updated = await updateGoal(session.supabase, session.user.id, editing, input)
+      goalId = updated.id
+      isActive = updated.status === 'active'
+    } else {
+      goalId = await saveGoal(session.supabase, session.user.id, input)
+    }
   } catch (error) {
     console.error('Target save failed:', error instanceof Error ? error.message : 'Unknown error')
     return { ok: false, message: 'Target belum bisa disimpan. Coba lagi.' }
   }
   // The AI refines the plan right away. If it cannot (no key, offline), the rule-based plan is still saved and shown.
+  if (!isActive) {
+    revalidatePath('/workspace', 'layout')
+    redirect(routes.targets)
+  }
   const ai = await aiFor(session, goalId)
   revalidatePath('/workspace', 'layout')
   // Back to the schedule, which confirms with a toast.
   redirect(`${routes.plan}?saved=1&ai=${ai}`)
+}
+
+/** Deletes one saved target for good. The confirmation happens in the browser before this runs. */
+export async function deleteTarget(form: FormData) {
+  await requireWorkspace(routes.targets)
+  const id = text(form, 'goalId')
+  const session = await ownerSession()
+  if (session.ok && UUID.test(id)) {
+    try {
+      await deleteGoal(session.supabase, session.user.id, id)
+    } catch {
+      console.error('Target delete failed')
+    }
+  }
+  revalidatePath('/workspace', 'layout')
+  redirect(routes.targets)
 }
 
 type OwnerSession = Extract<Awaited<ReturnType<typeof ownerSession>>, { ok: true }>

@@ -369,8 +369,11 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           {left !== null && left > 7 && (
             <p className="mt-1 text-[13px] text-ws-text-muted">Sekitar {Math.floor(left / 7)} minggu lagi.</p>
           )}
-          <Link href={routes.targets} className={buttonClass('secondary', 'mt-5')}>
-            Atur target event
+          <Link
+            href={active ? `${routes.targets}?edit=${active.id}` : routes.targets}
+            className={buttonClass('secondary', 'mt-5')}
+          >
+            {active ? 'Ubah target' : 'Atur target event'}
           </Link>
         </Card>
       </div>

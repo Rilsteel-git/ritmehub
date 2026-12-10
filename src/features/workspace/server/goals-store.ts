@@ -58,6 +58,44 @@ export async function saveAiPlan(supabase: SupabaseServerClient, goalId: string,
   if (error) throw new Error('Saving the AI plan failed')
 }
 
+/** Edits a saved target in place. Its AI plan is dropped, because it was written for the old values. */
+export async function updateGoal(supabase: SupabaseServerClient, userId: string, id: string, input: TargetInput) {
+  const { data, error } = await supabase
+    .from('goals')
+    .update({
+      title: input.goal || NO_EVENT_TITLE,
+      event_name: input.eventName || null,
+      event_date: input.event || null,
+      target_finish_s: finishToSeconds(input.finish),
+      available_days: input.available ? Number(input.available) : null,
+      ai_plan: null,
+    })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('id,status')
+    .maybeSingle()
+  if (error || !data) throw new Error('Updating the target failed')
+  return data
+}
+
+/** Permanently deletes one saved target of this user. */
+export async function deleteGoal(supabase: SupabaseServerClient, userId: string, id: string) {
+  const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', userId)
+  if (error) throw new Error('Deleting the target failed')
+}
+
+/** The form values of a saved target. */
+export function goalToProfile(base: DemoProfile, goal: Goal): DemoProfile {
+  return {
+    ...base,
+    goal: goal.title === NO_EVENT_TITLE ? '' : goal.title,
+    eventName: goal.event_name ?? '',
+    event: goal.event_date ?? '',
+    finish: secondsToFinish(goal.target_finish_s),
+    available: goal.available_days ? String(goal.available_days) : '',
+  }
+}
+
 export type Targets = { profile: DemoProfile; goals: Goal[]; active: Goal | null }
 
 /** Current target (for forms and the plan) plus the saved history. Falls back to an empty target, never an invented one. */
@@ -70,14 +108,7 @@ export async function readTargets(): Promise<Targets> {
   const active = goals.find(g => g.status === 'active') ?? null
   if (!active) return { profile: empty, goals, active: null }
   return {
-    profile: {
-      ...base,
-      goal: active.title === NO_EVENT_TITLE ? '' : active.title,
-      eventName: active.event_name ?? '',
-      event: active.event_date ?? '',
-      finish: secondsToFinish(active.target_finish_s),
-      available: active.available_days ? String(active.available_days) : '',
-    },
+    profile: goalToProfile(base, active),
     goals,
     active,
   }
