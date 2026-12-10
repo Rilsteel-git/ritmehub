@@ -82,11 +82,15 @@ export default function LiveDashboard({
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-6 rounded-[24px] bg-ws-primary p-6 text-white sm:p-8">
+        <section className="relative flex min-w-0 flex-col gap-6 overflow-hidden rounded-[24px] bg-ws-primary p-6 text-white sm:p-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 size-[360px] rounded-full bg-[radial-gradient(circle,rgba(252,96,47,.28),transparent_68%)]"
+          />
           <Eyebrow className="!mb-0 !text-ws-accent">
             <Icon name="spark" className="size-4" /> SARAN COACH HARI INI
           </Eyebrow>
-          <div className="flex flex-1 items-center justify-between gap-6">
+          <div className="relative flex flex-1 items-center justify-between gap-6">
             <div>
               <h2 className="font-heading text-[clamp(26px,2.6vw,38px)] leading-[1.05] font-extrabold tracking-[-0.045em]">
                 Saran coach
@@ -96,6 +100,19 @@ export default function LiveDashboard({
               <p className="mt-3 max-w-[460px] text-[14px] text-white/70">
                 Saran sesi berikutnya muncul setelah ada aktivitas latihan dan AI coach terhubung.
               </p>
+              <ol className="mt-5 grid max-w-[460px] gap-2">
+                {['Sinkronkan aktivitas lari dari Garmin', 'Hubungkan AI coach di Pengaturan'].map((step, i) => (
+                  <li
+                    key={step}
+                    className="flex items-center gap-3 rounded-xl bg-white/[.06] px-3.5 py-2.5 text-[13px]"
+                  >
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ws-accent font-heading text-[12px] font-extrabold text-ws-accent-text">
+                      {i + 1}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
             </div>
             <RouteArt />
           </div>
