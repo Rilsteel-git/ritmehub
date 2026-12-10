@@ -264,9 +264,12 @@ export async function syncGarmin(): Promise<SyncResult> {
 export async function saveCheckinAction(form: FormData) {
   await requireWorkspace(routes.plan)
   const status = text(form, 'status')
-  if (!isSymptom(status) || !isSupabaseConfigured()) redirect(routes.plan)
+  // Only the pages that show the check-in may be returned to.
+  const back = text(form, 'back') === routes.dashboard ? routes.dashboard : routes.plan
+  if (!isSymptom(status) || !isSupabaseConfigured()) redirect(back)
   const session = await ownerSession()
   if (session.ok) await saveCheckin(session.supabase, session.user.id, todayIso(), status)
   revalidatePath(routes.plan)
-  redirect(routes.plan)
+  revalidatePath(routes.dashboard)
+  redirect(back)
 }

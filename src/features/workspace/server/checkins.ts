@@ -1,11 +1,11 @@
 import 'server-only'
 import type { Symptom } from '../readiness'
+import type { CheckinDay } from '../today'
+export type { CheckinDay }
 import type { SupabaseServerClient } from '@/lib/supabase/server'
 
 const STATUSES: readonly string[] = ['sehat', 'lemas', 'demam', 'sakit']
 export const isSymptom = (value: unknown): value is Symptom => typeof value === 'string' && STATUSES.includes(value)
-
-export type CheckinDay = { day: string; status: Symptom }
 
 /** The owner's symptom check-ins since the given day (YYYY-MM-DD), newest first. Failures read as "none". */
 export async function listCheckins(supabase: SupabaseServerClient, userId: string, since: string) {

@@ -76,6 +76,7 @@ const at = (score: number): ReadinessScore => ({
   band: bandOf(score),
   components: [],
   limited: false,
+  conflicts: [],
 })
 
 test('the session follows the readiness band', () => {
@@ -108,10 +109,18 @@ test('fever or sickness means rest whatever the numbers say, and the race is lef
   assert.equal(adjustSession(session('easy', 6), at(10), true, 'sakit').changed, false)
 })
 
-test('feeling weak caps the day at "cukup" but never lifts a lower band', () => {
-  assert.equal(adjustSession(session('easy', 6), at(90), false, 'lemas').km, 5)
-  assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false, 'lemas').km, 5)
-  assert.equal(adjustSession(session('easy', 6), at(40), false, 'lemas').km, 4)
+test('feeling weak caps the day at "rendah"; with a low score on top it is a rest day', () => {
+  for (const score of [95, 80, 60]) {
+    const a = adjustSession(session('easy', 6), at(score), false, 'lemas')
+    assert.equal(a.km, 4, `score ${score}`)
+    assert.match(a.note ?? '', /jalan santai/)
+  }
+  assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false, 'lemas').km, 4)
+  assert.equal(adjustSession(session('quality', 8), at(90), false, 'lemas').kind, 'easy')
+  for (const score of [45, 20]) {
+    const a = adjustSession(session('easy', 6), at(score), false, 'lemas')
+    assert.deepEqual([a.kind, a.km], ['rest', 0], `score ${score}`)
+  }
   assert.equal(adjustSession(session('easy', 6), at(90), false, 'sehat').changed, false)
 })
 
@@ -143,4 +152,19 @@ test('high stress lowers the estimate and low stress does not', () => {
   const calm = readinessScore([{ ...row(0, 8, 60, 55, 80), stress_level: 20 }, ...history], [], TODAY)
   const tense = readinessScore([{ ...row(0, 8, 60, 55, 80), stress_level: 80 }, ...history], [], TODAY)
   assert.ok(calm.score !== null && tense.score !== null && tense.score < calm.score)
+})
+
+test('contradicting readings are named and lower the confidence', () => {
+  const short = readinessScore([row(0, 4, 60, 55, 90), ...history], [], TODAY)
+  assert.ok(short.score !== null && short.limited)
+  assert.match(short.score !== null ? short.conflicts.join(' ') : '', /Body Battery tinggi/)
+
+  const tiny = readinessScore([row(0, 2, 60, 55, 30), ...history], [], TODAY)
+  assert.match(tiny.score !== null ? tiny.conflicts.join(' ') : '', /kurang dari 3 jam/)
+
+  const jump = readinessScore([row(0, 8, 60, 70, 80), row(1, 8, 60, 55, 80), ...history.slice(1)], [], TODAY)
+  assert.match(jump.score !== null ? jump.conflicts.join(' ') : '', /15 bpm/)
+
+  const fine = readinessScore([row(0, 8, 60, 56, 80), ...history], [], TODAY)
+  assert.ok(fine.score !== null && fine.conflicts.length === 0)
 })

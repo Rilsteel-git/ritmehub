@@ -1,8 +1,16 @@
 /** Readiness dial: green arc for the score, a short orange marker at its tip. */
-export function ReadinessDial({ score, label }: { score: number; label: string }) {
+export function ReadinessDial({
+  score,
+  label,
+  className = 'size-36',
+}: {
+  score: number
+  label: string
+  className?: string
+}) {
   const c = 2 * Math.PI * 42
   return (
-    <svg viewBox="0 0 100 100" className="size-36" role="img" aria-label={label}>
+    <svg viewBox="0 0 100 100" className={className} role="img" aria-label={label}>
       <circle cx="50" cy="50" r="42" fill="none" stroke="#e7ebe5" strokeWidth="8" />
       <circle
         cx="50"

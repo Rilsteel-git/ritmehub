@@ -21,12 +21,13 @@ import {
 import { routes } from '@/features/workspace/nav'
 import { daysUntil, isRecent, localDay, todayIso, weekDates } from '@/features/workspace/plan'
 import { hasAiKey } from '@/features/ai/key-store'
-import { applyAiPlan } from '@/features/workspace/ai-plan'
-import { regenerateAiPlan, saveCheckinAction } from '@/features/workspace/server/actions'
-import { listCheckins, type CheckinDay } from '@/features/workspace/server/checkins'
+import { regenerateAiPlan } from '@/features/workspace/server/actions'
+import { listCheckins } from '@/features/workspace/server/checkins'
+import ReadinessPanel from '@/features/workspace/components/ReadinessPanel'
+import { currentPlan, decideToday, type CheckinDay } from '@/features/workspace/today'
+import { durationMinutes, formatDuration, KIND_LABEL } from '@/features/workspace/session-info'
 import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
 import { readTargets } from '@/features/workspace/server/goals-store'
-import { adjustSession, readinessScore, type Band, type Symptom } from '@/features/workspace/readiness'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { finishToSeconds } from '@/features/workspace/targets'
 import {
@@ -35,7 +36,6 @@ import {
   formatPace,
   formatPaceRange,
   GOAL_KM,
-  returnFromIllness,
   type PaceRange,
   type Phase,
   type SessionKind,
@@ -62,16 +62,11 @@ const MONTHS = [
   'November',
   'Desember',
 ]
-const KIND_LABEL: Record<SessionKind, string> = {
-  easy: 'Easy run',
-  long: 'Long run',
-  quality: 'Tempo',
-  race: 'Hari event',
-}
 const KIND_HINT: Record<SessionKind, string> = {
   easy: 'Lari santai, napas masih bisa mengobrol. Tujuannya membangun volume tanpa menumpuk lelah.',
   long: 'Sesi terpanjang pekan ini. Jalankan pelan dan stabil, jangan mengejar pace.',
-  quality: 'Sesi kualitas: pemanasan ringan, bagian utama di pace tempo, lalu pendinginan.',
+  quality:
+    'Sesi pace target: pemanasan ringan, bagian utama di sekitar pace event secara terkendali, lalu pendinginan.',
   race: 'Hari event. Mulai terkendali dan jaga tenaga untuk paruh akhir.',
 }
 const PHASE_LABEL: Record<Phase, string> = {
@@ -84,12 +79,6 @@ const PHASE_LABEL: Record<Phase, string> = {
 
 const daysAgo = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
-const SYMPTOMS: { value: Symptom; label: string }[] = [
-  { value: 'sehat', label: 'Sehat' },
-  { value: 'lemas', label: 'Lemas' },
-  { value: 'demam', label: 'Demam' },
-  { value: 'sakit', label: 'Sakit' },
-]
 const dayNumber = (iso: string) => Number(iso.slice(8))
 const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]
 const dateLabel = (iso: string) => `${dayNumber(iso)} ${monthOf(iso)} ${iso.slice(0, 4)}`
@@ -102,13 +91,6 @@ const stamp = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Bangkok',
 })
 const pace = (range: PaceRange | null) => (range ? `${formatPaceRange(range)} /km` : null)
-
-const BAND_TEXT: Record<Band, { label: string; tone: 'success' | 'warning' }> = {
-  siap: { label: 'Siap latihan sesuai rencana', tone: 'success' },
-  cukup: { label: 'Cukup siap, pertimbangkan sedikit lebih ringan', tone: 'warning' },
-  rendah: { label: 'Kesiapan rendah, pilih sesi lebih ringan', tone: 'warning' },
-  'sangat-rendah': { label: 'Kesiapan sangat rendah, pertimbangkan istirahat', tone: 'warning' },
-}
 
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
   await requireWorkspace(routes.plan)
@@ -151,11 +133,8 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         })
       : null
   const aiRecord = active?.ai_plan ?? null
-  // Fever or sickness in the last week restarts this week lower (nothing is made up later).
-  const symptomToday = checkins.find(c => c.day === today)?.status ?? null
-  const lastSick = checkins.find(c => c.status === 'demam' || c.status === 'sakit')
-  const sinceSick = lastSick ? -(daysUntil(lastSick.day, today) ?? 99) : null
-  const plan = rulePlan ? returnFromIllness(applyAiPlan(rulePlan, aiRecord), sinceSick, today) : null
+  // The AI nudge and a lower restart after sickness are applied in one place; so is today's decision.
+  const plan = currentPlan(rulePlan, aiRecord, checkins, today)
   const week = plan?.weeks[0] ?? null
   const sessionAt = (i: number) => week?.sessions.find(s => s.day === i) ?? null
 
@@ -167,10 +146,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   const doneKm = [...byDay.values()].flat().reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
   const picked = sessionAt(selected)
   const left = profile.event ? daysUntil(profile.event, today) : null
-  const ready = readinessScore(daily, activities, today)
-  const ranToday = (byDay.get(today) ?? []).length > 0
-  const todaySession = sessionAt(todayIndex)
-  const advice = todaySession ? adjustSession(todaySession, ready, ranToday, symptomToday) : null
+  const todayView = decideToday({ daily, activities, checkins, plan, today })
   const range =
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
@@ -282,6 +258,8 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         </>
       )}
 
+      <ReadinessPanel view={todayView} paces={plan?.paces ?? null} back={routes.plan} />
+
       <nav aria-label="Hari dalam pekan" className="my-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
         {dates.map((date, i) => {
           const planned = sessionAt(i)
@@ -324,6 +302,12 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
               {pace(picked.pace) ? (
                 <>
                   Pace <strong>{pace(picked.pace)}</strong>
+                  {durationMinutes(picked.km, picked.pace) && (
+                    <>
+                      {' '}
+                      · <strong>≈ {formatDuration(durationMinutes(picked.km, picked.pace)!)}</strong>
+                    </>
+                  )}
                 </>
               ) : (
                 'Pace belum bisa dihitung. Isi target finish atau sinkronkan aktivitas lari.'
@@ -337,67 +321,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
                 ? 'Hari tanpa sesi terjadwal, untuk pemulihan.'
                 : 'Atur target event dan hari latihan untuk mengisi rencana.'}
           </p>
-          {selected === todayIndex && (
-            <div className="mt-5 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
-              <strong className="block">Kondisi hari ini</strong>
-              <form action={saveCheckinAction} className="mt-2">
-                <span className="mb-1 block text-ws-text-muted">Bagaimana badanmu hari ini?</span>
-                <span className="flex flex-wrap gap-2">
-                  {SYMPTOMS.map(item => (
-                    <button
-                      key={item.value}
-                      name="status"
-                      value={item.value}
-                      aria-pressed={symptomToday === item.value}
-                      className="rounded-full border border-ws-border bg-ws-surface px-3 py-1 text-[13px] font-semibold hover:border-ws-green aria-pressed:border-ws-green aria-pressed:bg-ws-success-background"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </span>
-              </form>
-              {ready.score === null ? (
-                <span className="text-ws-text-muted">
-                  {ready.reason === 'no-recent-data'
-                    ? 'Belum ada data tidur atau HRV terbaru, jadi saran memakai rencana saja. Sinkronkan Garmin untuk menyesuaikan dengan kondisimu.'
-                    : 'Datanya belum cukup untuk menilai kesiapan. Sinkronkan Garmin beberapa hari.'}
-                </span>
-              ) : (
-                <>
-                  <span className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-heading text-[28px] leading-none font-extrabold">{ready.score}</span>
-                    <span className="text-ws-text-muted">/ 100</span>
-                    <Pill tone={BAND_TEXT[ready.band].tone}>{BAND_TEXT[ready.band].label}</Pill>
-                  </span>
-                  <ul className="mt-3 grid gap-1 text-ws-text-muted">
-                    {ready.components.map(c => (
-                      <li key={c.key}>
-                        <strong className="text-ws-text">{c.label}</strong> {Math.round(c.score)} · {c.detail}
-                      </li>
-                    ))}
-                  </ul>
-                  <small className="mt-2 block text-[12px] text-ws-text-muted">
-                    Perkiraan Ritme dari tidur, HRV, denyut istirahat, stres, Body Battery, dan beban latihanmu
-                    dibanding rata-rata harimu sendiri. Ini bukan skor Training Readiness Garmin dan bukan penilaian
-                    medis.
-                    {ready.limited && ' Datanya masih sedikit, jadi angka ini kasar dan bisa berubah.'}
-                  </small>
-                </>
-              )}
-              {advice?.changed && todaySession && (
-                <p className="mt-3 rounded-lg bg-ws-warning-background px-3 py-2">
-                  <strong>
-                    Disarankan hari ini:{' '}
-                    {advice.kind === 'rest'
-                      ? 'istirahat atau jalan santai'
-                      : `${KIND_LABEL[advice.kind]} · ${km(advice.km)}`}
-                  </strong>{' '}
-                  (rencana {KIND_LABEL[todaySession.kind]} · {km(todaySession.km)}). {advice.note}
-                </p>
-              )}
-              {!advice?.changed && advice?.note && <p className="mt-3">{advice.note}</p>}
-            </div>
-          )}
         </Card>
         <Card>
           <Eyebrow>EVENT BERIKUTNYA</Eyebrow>

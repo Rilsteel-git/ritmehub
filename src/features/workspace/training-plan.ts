@@ -68,6 +68,7 @@ export function derivePaces(distanceKm: number, targetFinishS: number | null, re
   return {
     easy,
     long: easy ? [easy[0] + 5, easy[1] + 15] : null,
+    // Not a threshold pace: this is the pace of the target event, run in a controlled block.
     tempo: race ? [race + 2, race + 12] : null,
     race,
   }
@@ -112,7 +113,9 @@ export function buildPlan(input: PlanInput): TrainingPlan | null {
       'Pace target jauh lebih cepat dari pace latihanmu belakangan ini. Pertimbangkan target finish yang lebih realistis, lalu perbarui seiring progresmu.',
     )
   if (!input.baseline.weeklyKm)
-    warnings.push('Belum ada data lari 4 pekan terakhir, jadi volume awal memakai angka konservatif.')
+    warnings.push(
+      'Belum ada data lari 4 pekan terakhir, jadi volume awal memakai angka default, bukan dihitung dari larimu. Lari santai 3–5 km lalu sinkronkan, supaya pace dan volume dikalibrasi dari larimu sendiri.',
+    )
 
   const peak = Math.max(START_KM[key], PEAK_KM[key] * (DAYS_FACTOR[days] ?? 1))
   const start = Math.min(peak, Math.max(input.baseline.weeklyKm, START_KM[key]))

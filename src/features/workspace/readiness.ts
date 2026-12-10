@@ -44,7 +44,7 @@ export type Component = { key: ComponentKey; label: string; score: number; weigh
 export type Band = 'siap' | 'cukup' | 'rendah' | 'sangat-rendah'
 export type ReadinessScore =
   | { score: null; reason: 'no-recent-data' | 'too-little-data' }
-  | { score: number; band: Band; components: Component[]; limited: boolean }
+  | { score: number; band: Band; components: Component[]; limited: boolean; conflicts: string[] }
 
 const WEIGHT: Record<ComponentKey, number> = { sleep: 30, hrv: 25, load: 20, rhr: 15, battery: 10, stress: 10 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -65,6 +65,29 @@ function minutesByDay(activities: LoadInput[]): Map<string, number> {
     map.set(day, (map.get(day) ?? 0) + seconds / 60)
   }
   return map
+}
+
+/**
+ * Readings that contradict each other usually mean the watch has not finished syncing the night or wore badly, not that
+ * the body changed. They are named in the UI and lower the confidence; they are never used silently.
+ */
+export function dataConflicts(sorted: DailyInput[], today: string): string[] {
+  const out: string[] = []
+  const recent = sorted.filter(d => d.day >= isoAdd(today, -1))
+  const sleep = recent.find(d => d.sleep_seconds != null)
+  const battery = recent.find(d => d.body_battery_high != null)
+  if (sleep && sleep.sleep_seconds! < 3 * 3600)
+    out.push('Tidur tercatat kurang dari 3 jam. Mungkin baru sebagian yang tersinkron.')
+  else if (sleep && battery && sleep.sleep_seconds! < 5 * 3600 && battery.body_battery_high! > 80)
+    out.push(
+      'Tidur tercatat kurang dari 5 jam, tetapi Body Battery tinggi. Data tidur atau pemulihan mungkin belum lengkap.',
+    )
+  const rhr = sorted.filter(d => d.resting_hr != null)
+  if (rhr.length >= 2 && rhr[0].day >= isoAdd(today, -2) && rhr[0].day === isoAdd(rhr[1].day, 1)) {
+    const jump = Math.abs(rhr[0].resting_hr! - rhr[1].resting_hr!)
+    if (jump > 10) out.push(`Denyut istirahat berubah ${jump} bpm dalam sehari. Bisa jadi bacaan jam tidak akurat.`)
+  }
+  return out
 }
 
 export function readinessScore(daily: DailyInput[], activities: LoadInput[], today: string): ReadinessScore {
@@ -207,7 +230,14 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
   if (parts.length < 2) return { score: null, reason: 'too-little-data' }
   const total = parts.reduce((s, p) => s + p.weight, 0)
   const score = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0) / total)
-  return { score, band: bandOf(score), components: parts, limited: parts.length < 3 || total < 55 }
+  const conflicts = dataConflicts(sorted, today)
+  return {
+    score,
+    band: bandOf(score),
+    components: parts,
+    limited: parts.length < 3 || total < 55 || conflicts.length > 0,
+    conflicts,
+  }
 }
 
 export type Adjusted = {
@@ -241,10 +271,11 @@ export function adjustSession(
       : { km: 0, kind: 'rest', changed: true, note: SICK_NOTE }
 
   let band: Band | null = result.score === null ? null : result.band
-  // Feeling weak caps the day at "cukup" even when the numbers look fine.
-  if (symptom === 'lemas' && (band === null || ORDER.indexOf(band) < 1)) band = 'cukup'
+  // Feeling weak caps the day at "rendah" even when the numbers look fine, and with a low score on top it is a rest day.
+  if (symptom === 'lemas') band = band === null || ORDER.indexOf(band) < 2 ? 'rendah' : 'sangat-rendah'
   if (band === null) return same
   const prefix = symptom === 'lemas' ? 'Kamu mencatat badan lemas. ' : ''
+  const swap = symptom === 'lemas' ? ' Istirahat atau jalan santai juga pilihan yang baik hari ini.' : ''
   const thin = result.score !== null && result.limited ? ' Datanya masih sedikit, jadi ini perkiraan kasar.' : ''
 
   if (session.kind === 'race')
@@ -261,7 +292,10 @@ export function adjustSession(
       km: 0,
       kind: 'rest',
       changed: true,
-      note: `${prefix}Kesiapan sangat rendah. Istirahat atau jalan santai hari ini; jarak yang terlewat tidak perlu dikejar.${thin}`,
+      note:
+        symptom === 'lemas'
+          ? `${prefix}Dengan kesiapan yang juga rendah, istirahat atau jalan santai hari ini; jarak yang terlewat tidak perlu dikejar.${thin}`
+          : `Kesiapan sangat rendah. Istirahat atau jalan santai hari ini; jarak yang terlewat tidak perlu dikejar.${thin}`,
     }
   const kind = band === 'rendah' && session.kind === 'quality' ? 'easy' : session.kind
   return {
@@ -271,8 +305,9 @@ export function adjustSession(
     note:
       prefix +
       (kind !== session.kind
-        ? 'Sesi tempo diganti easy run yang lebih pendek. Jarak yang terlewat tidak perlu dikejar.'
+        ? 'Sesi pace target diganti easy run yang lebih pendek. Jarak yang terlewat tidak perlu dikejar.'
         : 'Jarak dikurangi sedikit. Jarak yang terlewat tidak perlu dikejar.') +
+      swap +
       thin,
   }
 }
