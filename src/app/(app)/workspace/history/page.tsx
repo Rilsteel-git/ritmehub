@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import ActivityTable from '@/features/activities/components/ActivityTable'
 import { garminState } from '@/features/garmin/state'
-import ReadinessCard from '@/features/workspace/components/ReadinessCard'
-import { loadTodayPanel } from '@/features/workspace/server/today-data'
 import LoadChart from '@/features/workspace/components/LoadChart'
 import HistoryFilter from '@/features/workspace/components/HistoryFilter'
 import { Card, CardHead, EmptyState, Note, Notice, PageIntro } from '@/features/workspace/components/ui'
@@ -46,8 +44,6 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
           .gte('started_at', `${since}T00:00:00+07:00`)
       ).data ?? [])
     : []
-  const reference = bounds.to < today ? bounds.to : today
-  const panel = garmin.connected ? await loadTodayPanel(today, reference) : null
   const realMeters = real.reduce((sum, item) => sum + (Number(item.distance_m) || 0), 0)
   const realSeconds = real.reduce((sum, item) => sum + (Number(item.duration_s) || 0), 0)
   const realDays = new Set(real.map(item => item.started_at?.slice(0, 10)).filter(Boolean)).size
@@ -60,9 +56,8 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
         description="Pilih tanggal dan periode, lalu buka sesi untuk melihat analisis lengkap."
       />
       {garmin.connected && (
-        <div className="mb-6 grid items-start gap-6 xl:grid-cols-2">
+        <div className="mb-6">
           <LoadChart load={weeklyLoad(recent, today)} />
-          {panel && <ReadinessCard view={panel.view} paces={panel.paces} dateLabel={panel.dateLabel} session />}
         </div>
       )}
       {error && <Notice tone="error">{error} Menampilkan periode bawaan.</Notice>}
