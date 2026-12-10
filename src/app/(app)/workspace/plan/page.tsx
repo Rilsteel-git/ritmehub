@@ -2,8 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { formatDistance, formatDuration, formatStartedAt } from '@/features/activities/format'
 import { ownerSession } from '@/features/auth/owner-session'
-import { isGarminConnected } from '@/features/garmin/connection'
-import { lastSyncedAt, listDaily } from '@/features/garmin/state'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
 import Toast from '@/features/workspace/components/Toast'
 import {
@@ -21,6 +19,10 @@ import {
 } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { daysUntil, isRecent, localDay, todayIso, weekDates } from '@/features/workspace/plan'
+import { hasAiKey } from '@/features/ai/key-store'
+import { applyAiPlan } from '@/features/workspace/ai-plan'
+import { regenerateAiPlan } from '@/features/workspace/server/actions'
+import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
 import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { finishToSeconds, secondsToFinish } from '@/features/workspace/targets'
@@ -38,6 +40,8 @@ import {
 import { isSupabaseConfigured } from '@/lib/env/public'
 
 export const metadata: Metadata = { title: 'Rencana latihan' }
+// The AI step can take up to a minute when a target is saved or the plan is rebuilt.
+export const maxDuration = 60
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
@@ -96,8 +100,8 @@ const READINESS_TEXT = {
 
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
   await requireWorkspace(routes.plan)
-  const { day, saved } = await searchParams
-  const { profile, goals } = await readTargets()
+  const { day, saved, ai } = await searchParams
+  const { profile, goals, active } = await readTargets()
 
   const today = todayIso()
   const dates = weekDates(today)
@@ -105,42 +109,23 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   const parsed = Number(day)
   const selected = Number.isInteger(parsed) && parsed >= 1 && parsed <= 7 ? parsed - 1 : todayIndex
 
-  // Garmin data: connection, last sync, wellness days and the last five weeks of activities.
+  // Garmin data (connection, last sync, wellness days, five weeks of activities) and whether an AI key is saved.
   let connected = false
   let lastSync: string | null = null
-  let daily: Awaited<ReturnType<typeof listDaily>> = []
-  let activities: {
-    garmin_activity_id: string
-    name: string | null
-    sport: string | null
-    started_at: string | null
-    distance_m: number | string | null
-    duration_s: number | string | null
-  }[] = []
+  let daily: Awaited<ReturnType<typeof loadPlanData>>['daily'] = []
+  let activities: ActivityRow[] = []
+  let aiKey = false
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
-    if (session.ok && (await isGarminConnected(session.supabase, session.user.id))) {
-      connected = true
-      const since = new Date(Date.parse(`${today}T00:00:00Z`) - 35 * 86_400_000).toISOString().slice(0, 10)
-      const [rows, days, last] = await Promise.all([
-        session.supabase
-          .from('activities')
-          .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s')
-          .eq('user_id', session.user.id)
-          .gte('started_at', `${since}T00:00:00+07:00`)
-          .order('started_at', { ascending: false }),
-        listDaily(session.supabase, session.user.id),
-        lastSyncedAt(session.supabase, session.user.id),
-      ])
-      activities = rows.data ?? []
-      daily = days
-      lastSync = last
+    if (session.ok) {
+      ;({ connected, lastSync, daily, activities } = await loadPlanData(session, today))
+      aiKey = await hasAiKey(session.supabase)
     }
   }
 
   const available = Number(profile.available) || 0
   const baseline = baselineFrom(activities, today)
-  const plan =
+  const rulePlan =
     profile.goal && available
       ? buildPlan({
           goal: profile.goal,
@@ -151,6 +136,8 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           baseline,
         })
       : null
+  const aiRecord = active?.ai_plan ?? null
+  const plan = rulePlan ? applyAiPlan(rulePlan, aiRecord) : null
   const week = plan?.weeks[0] ?? null
   const sessionAt = (i: number) => week?.sessions.find(s => s.day === i) ?? null
 
@@ -176,6 +163,18 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       <Toast show={saved === '1'} param="saved">
         Target berhasil tersimpan
       </Toast>
+      {ai === 'ok' && (
+        <Toast show param="ai">
+          AI selesai menyusun rencanamu
+        </Toast>
+      )}
+      {ai && ai !== 'ok' && ai !== 'no-key' && ai !== 'no-plan' && (
+        <Toast show param="ai" tone="error">
+          {ai === 'key-rejected'
+            ? 'Key AI ditolak. Periksa key di Pengaturan. Rencana memakai aturan sederhana.'
+            : 'AI belum bisa menyusun rencana sekarang. Rencana memakai aturan sederhana; coba "Susun ulang dengan AI" nanti.'}
+        </Toast>
+      )}
       <PlanTabs active="plan" />
       <PageIntro
         eyebrow="RENCANA MINGGUAN"
@@ -403,6 +402,53 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       {plan && (
         <Card className="mt-6">
           <CardHead
+            title="Saran AI"
+            kicker={aiRecord ? `Disusun ${stamp.format(new Date(aiRecord.generatedAt))}` : 'Belum disusun'}
+            aside={aiRecord ? <Pill>AI aktif</Pill> : <Pill tone="neutral">Aturan sederhana</Pill>}
+          />
+          {aiRecord ? (
+            <>
+              <p className="text-[14px] leading-relaxed">{aiRecord.summary}</p>
+              {aiRecord.advice.length > 0 && (
+                <ul className="mt-3 list-disc pl-5 text-[14px] text-ws-text-muted">
+                  {aiRecord.advice.map(tip => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-[14px] text-ws-text-muted">
+              {aiKey ? (
+                'Tekan tombol di bawah agar AI menyempurnakan rencana ini.'
+              ) : (
+                <>
+                  Rencana ini memakai aturan sederhana. Tempel API key AI di{' '}
+                  <Link href={routes.settings} className="font-semibold underline underline-offset-4">
+                    Pengaturan
+                  </Link>{' '}
+                  agar AI ikut menyusunnya saat kamu menyimpan target.
+                </>
+              )}
+            </p>
+          )}
+          {aiKey && (
+            <form action={regenerateAiPlan} className="mt-4">
+              <button type="submit" className={buttonClass('secondary')}>
+                Susun ulang dengan AI
+              </button>
+            </form>
+          )}
+          <p className="mt-3 text-[12px] text-ws-text-muted">
+            AI hanya menyesuaikan jarak tiap pekan dalam batas aman (turun hingga 15%, naik hingga 10%) dan tidak
+            mengubah pace maupun hari event. Bukan saran medis.
+          </p>
+        </Card>
+      )}
+
+      {plan && (
+        <Card className="mt-6">
+          <CardHead
             title="Rencana per pekan"
             kicker={`${plan.weeks.length} dari ${plan.totalWeeks} pekan sampai event. Jarak dan pace dihitung dari targetmu dan larimu 4 pekan terakhir.`}
           />
@@ -429,7 +475,10 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
                       <td className={table.td}>{PHASE_LABEL[w.phase]}</td>
                       <td className={table.td}>{km(w.km)}</td>
                       <td className={table.td}>{long ? km(long.km) : '—'}</td>
-                      <td className={table.td}>{w.sessions.map(s => `${DAYS[s.day]} ${km(s.km)}`).join(' · ')}</td>
+                      <td className={table.td}>
+                        {w.sessions.map(s => `${DAYS[s.day]} ${km(s.km)}`).join(' · ')}
+                        {w.note && <small className="mt-1 block text-[12px] text-ws-text-muted">{w.note}</small>}
+                      </td>
                     </tr>
                   )
                 })}

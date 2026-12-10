@@ -4,6 +4,8 @@ import { routes } from '@/features/workspace/nav'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
+import { hasAiKey } from '@/features/ai/key-store'
+import AiKeyForm from '@/features/workspace/components/AiKeyForm'
 import GarminConnection from '@/features/workspace/components/GarminConnection'
 import { isSupabaseConfigured } from '@/lib/env/public'
 
@@ -20,9 +22,11 @@ export default async function SettingsPage() {
   await requireWorkspace(routes.settings)
   // "Connected" means the owner pasted a key and Garmin accepted it; the key itself stays encrypted on the server.
   let connected = false
+  let aiSaved = false
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
     connected = session.ok && (await isGarminConnected(session.supabase, session.user.id))
+    aiSaved = session.ok && (await hasAiKey(session.supabase))
   }
 
   return (
@@ -71,6 +75,24 @@ export default async function SettingsPage() {
             ? 'Untuk sync manual, gunakan tombol Sinkronkan di bagian atas.'
             : 'Tombol Sinkronkan baru muncul setelah Garmin terhubung.'}
         </Note>
+      </Card>
+      <Card className="mt-6 max-w-[860px]">
+        <CardHead
+          title="AI untuk rencana latihan"
+          kicker="Opsional"
+          aside={aiSaved ? <Pill>Key tersimpan</Pill> : <Pill tone="warning">Belum ada key</Pill>}
+        />
+        <p className="text-[14px]">
+          Saat kamu menyimpan target, AI menyempurnakan rencana: penjelasan, saran, dan penyesuaian kecil per pekan.
+          Batas aman tetap dijaga aplikasi. Tanpa key, rencana tetap memakai aturan sederhana.
+        </p>
+        <AiKeyForm saved={aiSaved} />
+        <p className="mt-4 text-[13px] text-ws-text-muted">
+          Pakai API key dari Claude Console (akun API, bukan langganan Claude), ditagih per pemakaian, sekitar beberapa
+          sen per rencana. Key disimpan terenkripsi dan tidak pernah ditampilkan lagi. Yang dikirim ke AI hanya
+          ringkasan: target, rata-rata km mingguan dan pace, serta rata-rata tidur, HRV, dan denyut istirahat tujuh
+          hari. Tanpa tanggal, nama aktivitas, atau data harian.
+        </p>
       </Card>
     </>
   )

@@ -4,6 +4,15 @@
  */
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
+/** What the AI wrote for a target: an explanation, tips and per-week adjustments to the rule-based plan. */
+export type AiPlanRecord = {
+  model: string
+  generatedAt: string
+  summary: string
+  advice: string[]
+  weeks: { start: string; factor: number; note: string }[]
+}
+
 type ActivityRow = {
   id: string
   user_id: string
@@ -29,6 +38,8 @@ type GoalRow = {
   target_finish_s: number | null
   available_days: number | null
   status: 'active' | 'archived'
+  /** The plan the AI wrote for this target (see features/workspace/ai-plan.ts), or null. */
+  ai_plan: AiPlanRecord | null
 }
 
 type GarminConnectionRow = {
@@ -113,7 +124,7 @@ export type Database = {
         Row: GoalRow
         Insert: WithDefaults<
           GoalRow,
-          'id' | 'event_date' | 'sport' | 'created_at' | 'target_finish_s' | 'available_days' | 'status'
+          'id' | 'event_date' | 'sport' | 'created_at' | 'target_finish_s' | 'available_days' | 'status' | 'ai_plan'
         >
         Update: Partial<GoalRow>
         Relationships: []
@@ -124,6 +135,10 @@ export type Database = {
       garmin_save_key: { Args: { api_key: string }; Returns: undefined }
       garmin_get_key: { Args: Record<PropertyKey, never>; Returns: string | null }
       garmin_delete_key: { Args: Record<PropertyKey, never>; Returns: undefined }
+      ai_save_key: { Args: { api_key: string }; Returns: undefined }
+      ai_get_key: { Args: Record<PropertyKey, never>; Returns: string | null }
+      ai_has_key: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ai_delete_key: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

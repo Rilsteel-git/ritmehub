@@ -7,6 +7,7 @@ import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 
 export const metadata: Metadata = { title: 'Target & event' }
+export const maxDuration = 60
 
 export default async function TargetsPage() {
   await requireWorkspace(routes.targets)

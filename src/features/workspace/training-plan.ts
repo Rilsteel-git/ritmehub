@@ -29,7 +29,7 @@ export type PaceRange = [fast: number, slow: number]
 export type SessionKind = 'easy' | 'long' | 'quality' | 'race'
 export type PlannedSession = { day: number; date: string; kind: SessionKind; km: number; pace: PaceRange | null }
 export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'race'
-export type PlannedWeek = { start: string; phase: Phase; km: number; sessions: PlannedSession[] }
+export type PlannedWeek = { start: string; phase: Phase; km: number; sessions: PlannedSession[]; note?: string }
 export type Paces = { easy: PaceRange | null; long: PaceRange | null; tempo: PaceRange | null; race: number | null }
 export type TrainingPlan = {
   weeks: PlannedWeek[]

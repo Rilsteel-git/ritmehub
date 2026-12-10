@@ -12,7 +12,10 @@ import { addQuestion, AVAILABLE_DAYS, FINISH_PATTERN, GOALS } from '../demo'
 import { validDay } from '../history'
 import { routes } from '../nav'
 import { readDemoState, writeDemoState } from './demo-store'
+import { deleteAiKey, saveAiKey } from '@/features/ai/key-store'
 import { saveGoal } from './goals-store'
+import { refreshAiPlan } from './plan-data'
+import { todayIso } from '../plan'
 import { requireWorkspace } from './guard'
 
 export type FormResult = { ok: boolean; message: string } | null
@@ -39,15 +42,72 @@ export async function saveTargets(_: FormResult, form: FormData): Promise<FormRe
     return { ok: false, message: 'Pilih jumlah hari latihan dari daftar.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
+  let goalId: string
   try {
-    await saveGoal(session.supabase, session.user.id, input)
+    goalId = await saveGoal(session.supabase, session.user.id, input)
   } catch (error) {
     console.error('Target save failed:', error instanceof Error ? error.message : 'Unknown error')
     return { ok: false, message: 'Target belum bisa disimpan. Coba lagi.' }
   }
+  // The AI refines the plan right away. If it cannot (no key, offline), the rule-based plan is still saved and shown.
+  const ai = await aiFor(session, goalId)
   revalidatePath('/workspace', 'layout')
   // Back to the schedule, which confirms with a toast.
-  redirect(`${routes.plan}?saved=1`)
+  redirect(`${routes.plan}?saved=1&ai=${ai}`)
+}
+
+type OwnerSession = Extract<Awaited<ReturnType<typeof ownerSession>>, { ok: true }>
+
+async function aiFor(session: OwnerSession, goalId: string) {
+  const { data } = await session.supabase.from('goals').select('*').eq('id', goalId).single()
+  return data ? refreshAiPlan(session, data, todayIso()) : 'unavailable'
+}
+
+/** Asks the AI again for the active target, for example after the key was added or an earlier try failed. */
+export async function regenerateAiPlan() {
+  await requireWorkspace('/workspace/plan')
+  const session = await ownerSession()
+  if (!session.ok) redirect(routes.plan)
+  const { data } = await session.supabase
+    .from('goals')
+    .select('id')
+    .eq('user_id', session.user.id)
+    .eq('status', 'active')
+    .maybeSingle()
+  const ai = data ? await aiFor(session, data.id) : 'no-plan'
+  revalidatePath('/workspace/plan')
+  redirect(`${routes.plan}?ai=${ai}`)
+}
+
+/** Saves or removes the Anthropic key used for AI plans. The key is never sent back to the browser. */
+export async function saveAiKeyAction(key: string): Promise<SyncResult> {
+  await requireWorkspace(routes.settings)
+  if (!isSupabaseConfigured()) return { ok: false, message: 'Layanan data belum aktif.' }
+  const session = await ownerSession()
+  if (!session.ok) return { ok: false, message: session.error.message }
+  const value = key.trim()
+  if (value.length < 20 || /\s/.test(value)) return { ok: false, message: 'Tempel key API yang lengkap, tanpa spasi.' }
+  try {
+    await saveAiKey(session.supabase, value)
+  } catch {
+    console.error('AI key could not be stored')
+    return { ok: false, message: 'Key belum bisa disimpan. Coba lagi.' }
+  }
+  revalidatePath(routes.settings)
+  return { ok: true, message: 'Key AI tersimpan. Simpan target atau tekan "Susun ulang dengan AI" untuk memakainya.' }
+}
+
+export async function deleteAiKeyAction(): Promise<SyncResult> {
+  await requireWorkspace(routes.settings)
+  const session = await ownerSession()
+  if (!session.ok) return { ok: false, message: session.error.message }
+  try {
+    await deleteAiKey(session.supabase)
+  } catch {
+    return { ok: false, message: 'Key belum bisa dihapus. Coba lagi.' }
+  }
+  revalidatePath(routes.settings)
+  return { ok: true, message: 'Key AI dihapus. Rencana kembali memakai aturan saja.' }
 }
 
 export async function togglePlanned() {
