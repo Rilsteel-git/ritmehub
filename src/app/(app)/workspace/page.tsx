@@ -1,5 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { listActivities } from '@/features/activities/queries'
+import { weekStart } from '@/features/activities/week'
+import { garminState, listDaily } from '@/features/garmin/state'
+import LiveDashboard from '@/features/workspace/components/LiveDashboard'
 import { ReadinessDial, RouteArt } from '@/features/workspace/components/art'
 import LegacyHashRedirect from '@/features/workspace/components/LegacyHashRedirect'
 import {
@@ -36,6 +40,26 @@ const WEEK = [
 
 export default async function DashboardPage() {
   await requireWorkspace(routes.dashboard)
+  const garmin = await garminState()
+  if (garmin.connected) {
+    const monday = weekStart(new Date())
+    const [daily, recent, thisWeek] = await Promise.all([
+      listDaily(garmin.supabase, garmin.userId),
+      listActivities(garmin.supabase, garmin.userId, 3),
+      garmin.supabase
+        .from('activities')
+        .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,avg_hr')
+        .eq('user_id', garmin.userId)
+        .gte('started_at', `${monday}T00:00:00+07:00`)
+        .order('started_at', { ascending: false }),
+    ])
+    return (
+      <>
+        <LegacyHashRedirect />
+        <LiveDashboard daily={daily} recent={recent.data ?? []} thisWeek={thisWeek.data ?? []} />
+      </>
+    )
+  }
   const latest = runFixtures[0]
   const total = runTotals(latest)
   const maxKm = Math.max(...WEEK.map(d => d.km))
