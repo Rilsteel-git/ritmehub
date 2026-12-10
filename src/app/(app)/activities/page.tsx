@@ -1,11 +1,14 @@
 import ActivityTable from '@/features/activities/components/ActivityTable'
 import SyncButton from '@/features/activities/components/SyncButton'
 import { listActivities } from '@/features/activities/queries'
-import { ownerSession } from '@/features/auth/owner-session'
+import { redirect } from 'next/navigation'
+import { appRedirect, ownerSession } from '@/features/auth/owner-session'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ActivitiesPage() {
+  const target = await appRedirect('/activities')
+  if (target) redirect(target)
   const session = await ownerSession()
   const { data: activities, error } = session.ok
     ? await listActivities(session.supabase, session.user.id)

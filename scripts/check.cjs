@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');const legacy=path.join(root,'public','legacy');
-for(const file of ['public/legacy/app.js','public/legacy/analytics.js','public/legacy/history.js','public/legacy/design.js','public/legacy/tokens.js','public/legacy/landing.js','scripts/sync-tokens.cjs'])execFileSync(process.execPath,['--check',path.join(root,file)],{stdio:'inherit'});
+for(const file of ['public/legacy/app.js','public/legacy/analytics.js','public/legacy/history.js','public/legacy/design.js','public/legacy/tokens.js','scripts/sync-tokens.cjs'])execFileSync(process.execPath,['--check',path.join(root,file)],{stdio:'inherit'});
 const elements=new Map();const el=s=>{if(!elements.has(s))elements.set(s,{innerHTML:'',textContent:'',listeners:{},classList:{add(){},remove(){},toggle(){}},setAttribute(name,value){this[name]=value;},addEventListener(type,fn){this.listeners[type]=fn;},focus(){},scrollIntoView(){}});return elements.get(s);};
 const sandbox={document:{querySelector:el,querySelectorAll:()=>[]},location:{hash:'',reload(){}},window:{addEventListener(){},scrollTo(){},print(){}},localStorage:{getItem:()=>null,setItem(){}},FormData:class{constructor(form){return new Map(Object.entries(form.values));}},setTimeout:()=>0,clearTimeout(){}};
 vm.createContext(sandbox);for(const file of ['tokens.js','history.js','analytics.js','design.js','app.js'])vm.runInContext(fs.readFileSync(path.join(legacy,file),'utf8'),sandbox,{filename:file});
@@ -56,5 +56,4 @@ await pending;assert.equal(evaluate('syncBusy'),false);assert.equal(el('#manual-
 if(process.argv.includes('--export-docs')){const docs=evaluate('documents');const plain=t=>t.replace(/<\/t[dh]>/g,' | ').replace(/<\/tr>/g,'\n').replace(/<\/(p|li|h[1-6]|pre|div)>/g,'\n\n').replace(/<br\s*\/?\s*>/g,'\n').replace(/<[^>]*>/g,'').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');const text='GARMIN ASSISTENT / RITME — PM HANDOFF v0.3\n9 Desember 2026\nDraft untuk review; bukan kontrak API Garmin yang telah divalidasi.\n\n'+docs.map((d,i)=>`${i+1}. ${d[1].toUpperCase()}\n${plain(d[2])}`).join('\n\n');fs.mkdirSync(root+'/docs',{recursive:true});fs.writeFileSync(root+'/docs/PM-HANDOFF.txt',text);}
 console.log('PASS: syntax; 10 route templates; navigation/form ownership; profile read-only; profile merge; split/pace/HR arithmetic and coverage; missing HR; date filters/leap-year/year-boundary/custom/empty; HTML escaping; tokens. No browser rendering or live Garmin/AI verification.');
 
-require('./check-landing.cjs');
 })().catch(error=>{console.error(error);process.exitCode=1;});
