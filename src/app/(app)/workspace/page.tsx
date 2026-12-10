@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { listActivities } from '@/features/activities/queries'
+import { garminState, listDaily } from '@/features/garmin/state'
+import LiveDashboard from '@/features/workspace/components/LiveDashboard'
 import { ReadinessDial, RouteArt } from '@/features/workspace/components/art'
 import LegacyHashRedirect from '@/features/workspace/components/LegacyHashRedirect'
 import {
@@ -36,6 +39,19 @@ const WEEK = [
 
 export default async function DashboardPage() {
   await requireWorkspace(routes.dashboard)
+  const garmin = await garminState()
+  if (garmin.connected) {
+    const [daily, activities] = await Promise.all([
+      listDaily(garmin.supabase, garmin.userId),
+      listActivities(garmin.supabase, garmin.userId, 3),
+    ])
+    return (
+      <>
+        <LegacyHashRedirect />
+        <LiveDashboard daily={daily} activities={activities.data ?? []} />
+      </>
+    )
+  }
   const latest = runFixtures[0]
   const total = runTotals(latest)
   const maxKm = Math.max(...WEEK.map(d => d.km))

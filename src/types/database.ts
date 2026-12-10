@@ -28,6 +28,32 @@ type GoalRow = {
   created_at: string
 }
 
+type GarminConnectionRow = {
+  user_id: string
+  connected_at: string
+}
+
+type GarminDailyRow = {
+  user_id: string
+  day: string
+  steps: number | null
+  distance_m: number | null
+  step_goal: number | null
+  sleep_seconds: number | null
+  deep_seconds: number | null
+  light_seconds: number | null
+  rem_seconds: number | null
+  awake_seconds: number | null
+  resting_hr: number | null
+  min_hr: number | null
+  max_hr: number | null
+  stress_level: number | null
+  hrv_last_night: number | null
+  hrv_status: string | null
+  raw: Json
+  synced_at: string
+}
+
 type WithDefaults<Row, Optional extends keyof Row> = Omit<Row, Optional> & Partial<Pick<Row, Optional>>
 
 export type Database = {
@@ -50,6 +76,36 @@ export type Database = {
         Update: Partial<ActivityRow>
         Relationships: []
       }
+      garmin_daily: {
+        Row: GarminDailyRow
+        Insert: WithDefaults<
+          GarminDailyRow,
+          | 'steps'
+          | 'distance_m'
+          | 'step_goal'
+          | 'sleep_seconds'
+          | 'deep_seconds'
+          | 'light_seconds'
+          | 'rem_seconds'
+          | 'awake_seconds'
+          | 'resting_hr'
+          | 'min_hr'
+          | 'max_hr'
+          | 'stress_level'
+          | 'hrv_last_night'
+          | 'hrv_status'
+          | 'raw'
+          | 'synced_at'
+        >
+        Update: Partial<GarminDailyRow>
+        Relationships: []
+      }
+      garmin_connections: {
+        Row: GarminConnectionRow
+        Insert: WithDefaults<GarminConnectionRow, 'connected_at'>
+        Update: Partial<GarminConnectionRow>
+        Relationships: []
+      }
       goals: {
         Row: GoalRow
         Insert: WithDefaults<GoalRow, 'id' | 'event_date' | 'sport' | 'created_at'>
@@ -66,3 +122,5 @@ export type Database = {
 
 export type Activity = ActivityRow
 export type Goal = GoalRow
+export type GarminConnection = GarminConnectionRow
+export type GarminDaily = GarminDailyRow

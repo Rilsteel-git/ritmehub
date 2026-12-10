@@ -6,16 +6,30 @@ import { routes } from '../nav'
 import { syncGarmin, type SyncResult } from '../server/actions'
 import { buttonClass, Icon } from './ui'
 
+const syncTime = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Bangkok',
+})
+
 /** Manual sync in the header (or the mobile menu); the server action does the work and reports back. */
 export default function SyncControl({
   variant = 'header',
   connected,
+  lastSync,
 }: {
   variant?: 'header' | 'menu'
   connected: boolean
+  /** ISO time of the last saved sync, or null when there is none yet. */
+  lastSync: string | null
 }) {
   const [result, action, pending] = useActionState<SyncResult>(syncGarmin, null)
-  const status = pending ? 'Sinkronisasi…' : (result?.message ?? 'Belum tersinkron hari ini')
+  const status = pending
+    ? 'Sinkronisasi…'
+    : (result?.message ??
+      (lastSync ? `Terakhir sinkron ${syncTime.format(new Date(lastSync))}` : 'Belum pernah tersinkron'))
   // Nothing to sync until Garmin is connected: point to the connection page instead of offering a button that cannot work.
   if (!connected) {
     return variant === 'menu' ? (
