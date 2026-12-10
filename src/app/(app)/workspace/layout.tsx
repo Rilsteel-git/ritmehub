@@ -12,7 +12,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-/** Signed-in shell: dark sidebar, header with sync and account links, and the page. Each page checks access itself. */
+/**
+ * Signed-in shell: dark sidebar, header with sync and account links, and the page. Each page checks access itself.
+ * On mobile the sidebar is a top bar whose hamburger menu also holds the header's account actions.
+ */
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-ws-canvas font-body text-[16px] leading-[1.65] text-ws-text antialiased md:grid md:grid-cols-[218px_minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)] [&_:focus-visible]:outline-ws-focus">
@@ -23,7 +26,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         Lewati ke konten
       </a>
 
-      <aside className="flex min-w-0 flex-col gap-4 bg-ws-sidebar px-4 pt-5 pb-3 text-ws-sidebar-text md:sticky md:top-0 md:h-screen md:gap-6 md:overflow-y-auto md:px-4 md:py-7 lg:px-5">
+      <aside className="relative z-40 flex min-w-0 items-center justify-between gap-4 bg-ws-sidebar px-[18px] py-3 text-ws-sidebar-text md:sticky md:z-auto md:flex-col md:items-stretch md:justify-start md:top-0 md:h-screen md:gap-6 md:overflow-y-auto md:px-4 md:py-7 lg:px-5">
         <Link href={routes.dashboard} aria-label="Ritme, hari ini" className="flex items-center gap-3 text-white">
           <span className="grid size-10 place-items-center rounded-xl bg-ws-accent font-heading text-[24px] font-extrabold tracking-[-1.5px] text-ws-accent-text">
             r.
@@ -53,7 +56,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen min-w-0 flex-col">
         <header className="flex h-16 items-center justify-between gap-3 border-b border-ws-border bg-white/86 px-[18px] md:h-[76px] md:px-6 lg:h-[84px] lg:px-10">
           <Breadcrumb />
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden items-center gap-3 md:flex">
             <span className="hidden xl:block">
               <Badge>DATA DEMO</Badge>
             </span>
