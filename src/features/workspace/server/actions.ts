@@ -29,12 +29,14 @@ export async function saveTargets(_: FormResult, form: FormData): Promise<FormRe
   await requireWorkspace('/workspace/plan/targets')
   const input = {
     goal: text(form, 'goal'),
+    eventName: text(form, 'eventName'),
     event: text(form, 'event'),
     finish: text(form, 'finish'),
     available: text(form, 'available'),
   }
   if (input.goal && !(GOALS as readonly string[]).includes(input.goal))
     return { ok: false, message: 'Pilih target event dari daftar.' }
+  if (input.eventName.length > 80) return { ok: false, message: 'Nama event maksimal 80 karakter.' }
   if (input.event && !validDay(input.event)) return { ok: false, message: 'Tanggal event tidak valid.' }
   if (input.finish && !FINISH_PATTERN.test(input.finish))
     return { ok: false, message: 'Gunakan format jam:menit:detik, misalnya 02:15:00.' }

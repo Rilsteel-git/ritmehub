@@ -38,6 +38,8 @@ type GoalRow = {
   target_finish_s: number | null
   available_days: number | null
   status: 'active' | 'archived'
+  /** Name the owner gave the event, or null. */
+  event_name: string | null
   /** The plan the AI wrote for this target (see features/workspace/ai-plan.ts), or null. */
   ai_plan: AiPlanRecord | null
 }
@@ -132,7 +134,15 @@ export type Database = {
         Row: GoalRow
         Insert: WithDefaults<
           GoalRow,
-          'id' | 'event_date' | 'sport' | 'created_at' | 'target_finish_s' | 'available_days' | 'status' | 'ai_plan'
+          | 'id'
+          | 'event_date'
+          | 'sport'
+          | 'created_at'
+          | 'target_finish_s'
+          | 'available_days'
+          | 'status'
+          | 'ai_plan'
+          | 'event_name'
         >
         Update: Partial<GoalRow>
         Relationships: []

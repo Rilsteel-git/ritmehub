@@ -109,6 +109,7 @@ test('history query from the URL: invalid input falls back with a message', () =
 test('targets never overwrite imported profile fields', () => {
   const next = applyTargets(DEFAULT_DEMO_STATE.profile, {
     goal: '10K',
+    eventName: ' Jakarta 10K ',
     event: '2027-02-14',
     finish: ' 01:05:00 ',
     available: '3',
@@ -116,6 +117,7 @@ test('targets never overwrite imported profile fields', () => {
   assert.equal(next.name, DEFAULT_DEMO_STATE.profile.name)
   assert.equal(next.sport, DEFAULT_DEMO_STATE.profile.sport)
   assert.equal(next.goal, '10K')
+  assert.equal(next.eventName, 'Jakarta 10K')
   assert.equal(next.finish, '01:05:00')
 })
 

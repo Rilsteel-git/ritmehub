@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { formatDistance } from '@/features/activities/format'
 import { ownerSession } from '@/features/auth/owner-session'
+import DismissibleNotice from '@/features/workspace/components/DismissibleNotice'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
 import Toast from '@/features/workspace/components/Toast'
 import {
@@ -25,7 +26,7 @@ import { regenerateAiPlan } from '@/features/workspace/server/actions'
 import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
 import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
-import { finishToSeconds, secondsToFinish } from '@/features/workspace/targets'
+import { finishToSeconds } from '@/features/workspace/targets'
 import {
   baselineFrom,
   buildPlan,
@@ -101,7 +102,7 @@ const READINESS_TEXT = {
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
   await requireWorkspace(routes.plan)
   const { day, saved, ai } = await searchParams
-  const { profile, goals, active } = await readTargets()
+  const { profile, active } = await readTargets()
 
   const today = todayIso()
   const dates = weekDates(today)
@@ -154,7 +155,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
       : `${dayNumber(dates[0])} ${monthOf(dates[0])} – ${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
-  const history = goals.filter(g => g.status === 'archived')
 
   return (
     <>
@@ -181,19 +181,19 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       />
 
       {!connected ? (
-        <Notice tone="info">
+        <DismissibleNotice id="garmin-not-connected" tone="info">
           Garmin belum terhubung, jadi rencana memakai targetmu saja.{' '}
           <Link href={routes.settings} className="font-semibold underline underline-offset-4">
             Hubungkan Garmin
           </Link>{' '}
           agar volume dan pace awal mengikuti larimu.
-        </Notice>
+        </DismissibleNotice>
       ) : lastSync && isRecent(lastSync, 36) ? (
-        <Notice tone="success">
+        <DismissibleNotice id={`garmin-fresh-${lastSync}`} tone="success">
           Selamat, data Garmin sudah terbarui. Sinkron terakhir {stamp.format(new Date(lastSync))}.
-        </Notice>
+        </DismissibleNotice>
       ) : (
-        <Notice>
+        <DismissibleNotice id={`garmin-stale-${lastSync ?? 'never'}`}>
           Data Garmin belum terbarui
           {lastSync ? ` sejak ${stamp.format(new Date(lastSync))}` : ' (belum pernah tersinkron)'}. Rencana tetap
           memakai targetmu dan data yang sudah ada. Tekan <strong>Sinkronkan</strong>; kalau gagal, key Garmin mungkin
@@ -202,7 +202,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
             Pengaturan
           </Link>
           .
-        </Notice>
+        </DismissibleNotice>
       )}
 
       {!profile.goal || !available ? (
@@ -226,7 +226,9 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       ) : (
         <>
           {plan.warnings.map(text => (
-            <Notice key={text}>{text}</Notice>
+            <DismissibleNotice key={text} id={`warning-${text}`}>
+              {text}
+            </DismissibleNotice>
           ))}
           <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
             <MetricCard
@@ -347,9 +349,10 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         <Card>
           <Eyebrow>EVENT BERIKUTNYA</Eyebrow>
           <h2 className="font-heading text-[24px] font-extrabold tracking-[-0.03em]">
-            {profile.goal || 'Belum ada event'}
+            {profile.eventName || profile.goal || 'Belum ada event'}
           </h2>
           <p className="mt-1 text-[14px] text-ws-text-muted">
+            {profile.eventName && profile.goal ? `${profile.goal} · ` : ''}
             {profile.event ? dateLabel(profile.event) : 'Tanggal belum ditentukan'}
             {profile.goal && GOAL_KM[profile.goal] ? ` · ${km(GOAL_KM[profile.goal])}` : ''}
             {profile.finish && ` · target ${profile.finish}`}
@@ -465,30 +468,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           </p>
         </Card>
       )}
-
-      <div className="mt-6">
-        <Card>
-          <CardHead title="Riwayat event" kicker="Target yang pernah kamu simpan" />
-          {history.length ? (
-            <ul className="divide-y divide-ws-border">
-              {history.slice(0, 8).map(goal => (
-                <li key={goal.id} className="py-3 text-[14px]">
-                  <strong>{goal.title}</strong>
-                  <small className="block text-[12px] text-ws-text-muted">
-                    {goal.event_date ? dateLabel(goal.event_date) : 'Tanpa tanggal'}
-                    {goal.target_finish_s ? ` · target ${secondsToFinish(goal.target_finish_s)}` : ''} · disimpan{' '}
-                    {stamp.format(new Date(goal.created_at))}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Belum ada riwayat event.">
-              Setiap kali kamu menyimpan target baru, target sebelumnya tersimpan di sini.
-            </EmptyState>
-          )}
-        </Card>
-      </div>
     </>
   )
 }

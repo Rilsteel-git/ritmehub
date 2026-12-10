@@ -6,7 +6,7 @@ import type { DemoProfile, TargetInput } from '../demo'
 import { finishToSeconds, NO_EVENT_TITLE, secondsToFinish } from '../targets'
 import { readDemoState } from './demo-store'
 
-const COLUMNS = 'id,user_id,title,event_date,sport,created_at,target_finish_s,available_days,status,ai_plan'
+const COLUMNS = 'id,user_id,title,event_date,sport,created_at,target_finish_s,available_days,status,ai_plan,event_name'
 
 /** All saved targets, newest first. The active one is the current target; the rest are the event history. */
 export async function listGoals(supabase: SupabaseServerClient, userId: string): Promise<Goal[]> {
@@ -28,6 +28,7 @@ export async function saveGoal(supabase: SupabaseServerClient, userId: string, i
   const row = {
     user_id: userId,
     title: input.goal || NO_EVENT_TITLE,
+    event_name: input.eventName || null,
     event_date: input.event || null,
     sport: 'running',
     target_finish_s: finishToSeconds(input.finish),
@@ -62,7 +63,7 @@ export type Targets = { profile: DemoProfile; goals: Goal[]; active: Goal | null
 /** Current target (for forms and the plan) plus the saved history. Falls back to an empty target, never an invented one. */
 export async function readTargets(): Promise<Targets> {
   const base = (await readDemoState()).profile
-  const empty: DemoProfile = { ...base, goal: '', event: '', finish: '', available: '' }
+  const empty: DemoProfile = { ...base, goal: '', eventName: '', event: '', finish: '', available: '' }
   const session = await ownerSession()
   if (!session.ok) return { profile: empty, goals: [], active: null }
   const goals = await listGoals(session.supabase, session.user.id)
@@ -72,6 +73,7 @@ export async function readTargets(): Promise<Targets> {
     profile: {
       ...base,
       goal: active.title === NO_EVENT_TITLE ? '' : active.title,
+      eventName: active.event_name ?? '',
       event: active.event_date ?? '',
       finish: secondsToFinish(active.target_finish_s),
       available: active.available_days ? String(active.available_days) : '',

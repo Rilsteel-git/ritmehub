@@ -6,7 +6,7 @@ import { saveTargets, type FormResult } from '../server/actions'
 import DatePicker from './fields/DatePicker'
 import DurationPicker from './fields/DurationPicker'
 import Select from './fields/Select'
-import { buttonClass, Field } from './ui'
+import { buttonClass, Field, inputClass } from './ui'
 
 /** Target form posted to a Server Action; the pickers submit through hidden inputs. */
 export default function TargetForm({ profile }: { profile: DemoProfile }) {
@@ -20,6 +20,18 @@ export default function TargetForm({ profile }: { profile: DemoProfile }) {
             name="goal"
             defaultValue={profile.goal}
             options={[{ value: '', label: 'Belum ada event' }, ...GOALS.map(goal => ({ value: goal, label: goal }))]}
+          />
+        </Field>
+        <Field label="Nama event (opsional)" htmlFor="eventName">
+          <input
+            id="eventName"
+            name="eventName"
+            type="text"
+            maxLength={80}
+            autoComplete="off"
+            defaultValue={profile.eventName}
+            placeholder="Contoh: Bali Half Marathon"
+            className={inputClass}
           />
         </Field>
         <Field label="Tanggal event (opsional)" htmlFor="event">
