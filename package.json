@@ -12,9 +12,10 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:legacy": "node scripts/check.cjs",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:legacy",
-    "tokens": "node scripts/sync-tokens.cjs"
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "tokens": "node scripts/sync-tokens.ts",
+    "tokens:check": "node scripts/sync-tokens.ts --check",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run tokens:check && npm run test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
@@ -35,6 +36,7 @@
     "typescript": "^5.0.0"
   },
   "engines": {
-    "node": ">=20.9"
-  }
+    "node": ">=22.18"
+  },
+  "type": "module"
 }

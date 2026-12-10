@@ -45,7 +45,7 @@ export default function SiteNav() {
           ))}
         </nav>
 
-        {/* Plain <a>: the workspace is a separate (legacy) page, so a full navigation is intended. */}
+        {/* Plain <a>: the login page sets the session cookie, so a full navigation is intended. */}
         <a
           href={loginHref()}
           className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-5 text-[13px] font-semibold transition-all hover:-translate-y-0.5 sm:min-h-12 sm:px-6 sm:text-sm ${

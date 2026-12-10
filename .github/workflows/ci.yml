@@ -28,7 +28,7 @@ jobs:
 
       - run: npm ci
 
-      # typecheck + lint + format:check + legacy prototype checks
+      # typecheck + lint + format:check + tokens:check + unit tests
       - run: npm run check
 
       # Builds in demo mode: no Supabase or Garmin secrets are needed or provided.

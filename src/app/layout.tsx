@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { fontVariables } from '@/styles/fonts'
+import '@/styles/app.css'
 
 export const metadata: Metadata = {
   title: 'Ritme Assistant',
@@ -8,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="id" className={fontVariables} data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   )

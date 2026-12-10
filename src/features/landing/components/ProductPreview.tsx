@@ -6,7 +6,7 @@ import { previewChat, previewHistory, previewMetrics, previewPlan, previewWeek }
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 
-/** Workspace palette (public/legacy/tokens.css), so the preview matches the real dashboard. */
+/** Workspace palette (design/tokens.json), so the preview matches the real dashboard. */
 const WS = {
   bg: 'bg-[#f3f4f1]',
   sidebar: 'bg-[#191e1b]',
