@@ -12,6 +12,9 @@ import { Icon } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { isSupabaseConfigured } from '@/lib/env/public'
 
+// A first sync reaches about eight weeks back and takes longer than a routine one.
+export const maxDuration = 60
+
 export const metadata: Metadata = {
   title: { template: '%s · Ritme', default: 'Ritme' },
   robots: { index: false },

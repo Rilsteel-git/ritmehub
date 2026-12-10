@@ -6,9 +6,9 @@ import { garminGet, requestAccessToken } from './personal-api'
  * Fetches the wellness data for the last `days` days. A failing endpoint is reported in `failed` and the others
  * still count, so one missing data type never blocks the rest.
  */
-export async function fetchDailySources(apiKey: string, days = 14) {
+export async function fetchDailySources(apiKey: string, days = 14, now = new Date()) {
   const token = await requestAccessToken(apiKey)
-  const range = recentDays(days)
+  const range = recentDays(days, now)
   const [start, end] = [range[0], range.at(-1)!]
   const failed: string[] = []
   const attempt = async (name: string, path: string) => {

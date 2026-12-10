@@ -4,10 +4,12 @@ import { fetchDailySources } from './daily-api'
 import { mapActivity, type ActivityRowInput } from './map-activity'
 import { mapDaily } from './map-daily'
 import { fetchRecentActivities, GarminKeyRejected } from './personal-api'
+import { activityLimit, wellnessWindows } from './sync-plan'
 
 /** Fetches the latest Garmin activities and upserts them for the given user. */
 export async function syncRecentActivities(supabase: SupabaseServerClient, userId: string, apiKey: string) {
-  const fetched = await fetchRecentActivities(apiKey)
+  const { count } = await supabase.from('activities').select('id', { count: 'exact', head: true }).eq('user_id', userId)
+  const fetched = await fetchRecentActivities(apiKey, activityLimit(count ?? 0))
   const rows = fetched.map(item => mapActivity(userId, item)).filter((row): row is ActivityRowInput => row !== null)
   if (rows.length) {
     const { error } = await supabase.from('activities').upsert(rows, { onConflict: 'user_id,garmin_activity_id' })
@@ -18,8 +20,18 @@ export async function syncRecentActivities(supabase: SupabaseServerClient, userI
 
 /** Fetches sleep, steps, heart rate, stress and HRV for the last days and upserts one row per day. */
 export async function syncDailyWellness(supabase: SupabaseServerClient, userId: string, apiKey: string) {
-  const { sources, failed } = await fetchDailySources(apiKey)
-  const rows = mapDaily(userId, sources)
+  // A new or short history reaches about eight weeks back so HRV and resting-HR baselines can form.
+  const { count } = await supabase
+    .from('garmin_daily')
+    .select('day', { count: 'exact', head: true })
+    .eq('user_id', userId)
+  const failed = new Set<string>()
+  const rows: ReturnType<typeof mapDaily> = []
+  for (const window of wellnessWindows(count ?? 0)) {
+    const part = await fetchDailySources(apiKey, window.days, window.end)
+    part.failed.forEach(name => failed.add(name))
+    rows.push(...mapDaily(userId, part.sources))
+  }
   if (rows.length) {
     const { error } = await supabase.from('garmin_daily').upsert(
       rows.map(row => ({ ...row, synced_at: new Date().toISOString() })),
@@ -27,7 +39,7 @@ export async function syncDailyWellness(supabase: SupabaseServerClient, userId: 
     )
     if (error) throw new Error('Database upsert failed')
   }
-  return { days: rows.length, failed }
+  return { days: rows.length, failed: [...failed] }
 }
 
 /** Activities and daily wellness together. Each part reports on its own, so one failing does not hide the other. */

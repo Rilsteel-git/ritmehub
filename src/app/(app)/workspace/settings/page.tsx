@@ -4,7 +4,8 @@ import { routes } from '@/features/workspace/nav'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
-import { recentWakeMinutes } from '@/features/garmin/state'
+import { recentWakeMinutes, syncCoverage, type SyncCoverage } from '@/features/garmin/state'
+import { formatDay } from '@/features/garmin/format'
 import { formatClock, summarizeWake } from '@/features/garmin/wake'
 import { hasAiKey } from '@/features/ai/key-store'
 import AiKeyForm from '@/features/workspace/components/AiKeyForm'
@@ -20,17 +21,55 @@ const DATA = [
   'Profil & perangkat yang diizinkan',
 ]
 
+const FULL_DAYS = 28
+
+/** What the sync has stored so far, and whether HRV and resting-HR baselines can form. Counts only, no health values. */
+function HistoryStatus({ coverage }: { coverage: SyncCoverage }) {
+  const full = coverage.days >= FULL_DAYS && coverage.withHrv >= 5
+  const tiles = [
+    { label: 'Hari tersinkron', value: coverage.days },
+    { label: 'Dengan data tidur', value: coverage.withSleep },
+    { label: 'Dengan HRV', value: coverage.withHrv },
+    { label: 'Aktivitas', value: coverage.activities },
+  ]
+  return (
+    <div className="mt-6 rounded-2xl border border-ws-border bg-ws-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="font-heading text-[16px] font-extrabold tracking-[-0.02em]">Riwayat tersinkron</strong>
+        <Pill tone={full ? 'success' : 'warning'}>{full ? 'Cukup untuk baseline' : 'Masih terisi'}</Pill>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {tiles.map(tile => (
+          <div key={tile.label} className="rounded-xl bg-ws-surface-subtle px-3.5 py-3">
+            <dd className="font-heading text-[26px] leading-none font-extrabold tabular-nums">{tile.value}</dd>
+            <dt className="mt-1.5 text-[12px] text-ws-text-muted">{tile.label}</dt>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3.5 text-[13px] leading-relaxed text-ws-text-muted">
+        {full
+          ? `Riwayat sejak ${coverage.firstDay ? formatDay(coverage.firstDay) : '—'} sudah cukup untuk membandingkan HRV dan denyut istirahat dengan rata-ratamu sendiri.`
+          : 'Ritme membutuhkan sekitar 4 pekan riwayat dan minimal 5 hari HRV untuk membandingkan kondisimu dengan rata-ratamu sendiri. Tekan Sinkronkan: sinkron pertama mengambil sekitar 8 pekan ke belakang, selama Garmin memilikinya.'}
+      </p>
+    </div>
+  )
+}
+
 export default async function SettingsPage() {
   await requireWorkspace(routes.settings)
   // "Connected" means the owner pasted a key and Garmin accepted it; the key itself stays encrypted on the server.
   let connected = false
   let aiSaved = false
   let wake: ReturnType<typeof summarizeWake> = null
+  let coverage: SyncCoverage | null = null
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
     connected = session.ok && (await isGarminConnected(session.supabase, session.user.id))
     aiSaved = session.ok && (await hasAiKey(session.supabase))
-    if (session.ok && connected) wake = summarizeWake(await recentWakeMinutes(session.supabase, session.user.id))
+    if (session.ok && connected) {
+      wake = summarizeWake(await recentWakeMinutes(session.supabase, session.user.id))
+      coverage = await syncCoverage(session.supabase, session.user.id)
+    }
   }
 
   return (
@@ -63,8 +102,9 @@ export default async function SettingsPage() {
             Dokumentasi Garmin
           </a>
         </p>
+        {connected && coverage && <HistoryStatus coverage={coverage} />}
         {connected && (
-          <div className="mt-6 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
+          <div className="mt-4 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
             <strong className="block">Jam sync yang disarankan</strong>
             {wake ? (
               <p className="mt-1 text-ws-text-muted">

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import type { ActivityTableRow } from '@/features/activities/components/ActivityTable'
 import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '@/features/activities/format'
 import { weekDistances } from '@/features/activities/week'
@@ -41,12 +42,15 @@ export default function LiveDashboard({
   daily,
   recent,
   thisWeek,
+  top,
 }: {
   daily: DailyView[]
   /** Latest activities, newest first. */
   recent: ActivityTableRow[]
   /** Activities from this week, for the distance total and chart. */
   thisWeek: ActivityTableRow[]
+  /** Shown right under the page title, e.g. today's readiness. */
+  top?: ReactNode
 }) {
   const sleep = latestWith(daily, 'sleep_seconds')
   const hrv = latestWith(daily, 'hrv_last_night')
@@ -77,7 +81,9 @@ export default function LiveDashboard({
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      {top}
+
+      <div className={top ? 'grid gap-6' : 'grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'}>
         <section className="flex min-w-0 flex-col gap-6 rounded-[24px] bg-ws-primary p-6 text-white sm:p-8">
           <Eyebrow className="!mb-0 !text-ws-accent">
             <Icon name="spark" className="size-4" /> SARAN COACH HARI INI
@@ -102,14 +108,16 @@ export default function LiveDashboard({
           </div>
         </section>
 
-        <Card className="flex flex-col">
-          <h2 className="text-[16px] font-bold">Kesiapan latihan</h2>
-          <div className="flex flex-1 items-center">
-            <EmptyState title="Skor kesiapan belum tersedia.">
-              Skor muncul setelah ada cukup data latihan dan pemulihan.
-            </EmptyState>
-          </div>
-        </Card>
+        {!top && (
+          <Card className="flex flex-col">
+            <h2 className="text-[16px] font-bold">Kesiapan latihan</h2>
+            <div className="flex flex-1 items-center">
+              <EmptyState title="Skor kesiapan belum tersedia.">
+                Skor muncul setelah ada cukup data latihan dan pemulihan.
+              </EmptyState>
+            </div>
+          </Card>
+        )}
       </div>
 
       <div className={metricsGrid}>

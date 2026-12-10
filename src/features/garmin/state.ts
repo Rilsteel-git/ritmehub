@@ -71,3 +71,31 @@ export async function recentWakeMinutes(
     return minutes === null ? [] : [minutes]
   })
 }
+
+export type SyncCoverage = {
+  /** Days that have a wellness row (empty rows count), and the first of them. */
+  days: number
+  firstDay: string | null
+  /** Days that actually carry a sleep record, and days with an HRV reading. */
+  withSleep: number
+  withHrv: number
+  activities: number
+}
+
+/** How much history the sync has stored, so Settings can say whether baselines can form yet. Counts only. */
+export async function syncCoverage(supabase: SupabaseServerClient, userId: string): Promise<SyncCoverage> {
+  const count = async (table: 'garmin_daily' | 'activities', column: string, notNull?: string) => {
+    let query = supabase.from(table).select(column, { count: 'exact', head: true }).eq('user_id', userId)
+    if (notNull) query = query.not(notNull, 'is', null)
+    const { count: n } = await query
+    return n ?? 0
+  }
+  const [days, withSleep, withHrv, activities, first] = await Promise.all([
+    count('garmin_daily', 'day'),
+    count('garmin_daily', 'day', 'sleep_seconds'),
+    count('garmin_daily', 'day', 'hrv_last_night'),
+    count('activities', 'id'),
+    supabase.from('garmin_daily').select('day').eq('user_id', userId).order('day', { ascending: true }).limit(1),
+  ])
+  return { days, firstDay: first.data?.[0]?.day ?? null, withSleep, withHrv, activities }
+}
