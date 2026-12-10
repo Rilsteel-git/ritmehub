@@ -36,7 +36,14 @@ export type DailyInput = {
   body_battery_high?: number | null
   stress_level?: number | null
 }
-export type LoadInput = { started_at: string | null; duration_s: number | string | null }
+export type LoadInput = {
+  started_at: string | null
+  duration_s: number | string | null
+  /** Self-reported effort 1 to 10 (session-RPE). Missing means "moderate", RPE 5. */
+  rpe?: number | null
+}
+/** RPE assumed when none was entered; load units are minutes at this effort, so no-RPE data reads as plain minutes. */
+export const DEFAULT_RPE = 5
 
 export type Symptom = 'sehat' | 'lemas' | 'demam' | 'sakit'
 export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery' | 'stress'
@@ -54,17 +61,42 @@ const MIN_BASELINE_DAYS = 5
 export const bandOf = (score: number): Band =>
   score >= 70 ? 'siap' : score >= 50 ? 'cukup' : score >= 35 ? 'rendah' : 'sangat-rendah'
 
-/** Minutes of training per day (all activities), keyed by the local day of the start time (UTC+7). */
-function minutesByDay(activities: LoadInput[]): Map<string, number> {
+/**
+ * Training load per day, keyed by the local day of the start time (UTC+7): minutes × RPE / 5 (session-RPE, Foster 2001,
+ * scaled so a moderate effort counts as its plain minutes). Hard sessions weigh more than easy ones of the same length.
+ */
+export function loadByDay(activities: LoadInput[]): Map<string, number> {
   const map = new Map<string, number>()
   for (const a of activities) {
     const time = a.started_at ? Date.parse(a.started_at) : NaN
     const seconds = Number(a.duration_s)
     if (!Number.isFinite(time) || !(seconds > 0)) continue
+    const rpe = Number(a.rpe)
+    const effort = rpe >= 1 && rpe <= 10 ? rpe : DEFAULT_RPE
     const day = new Date(time + 7 * 3_600_000).toISOString().slice(0, 10)
-    map.set(day, (map.get(day) ?? 0) + seconds / 60)
+    map.set(day, (map.get(day) ?? 0) + (seconds / 60) * (effort / DEFAULT_RPE))
   }
   return map
+}
+
+/** Load of the last four 7-day blocks ending yesterday (oldest first) and what share of the activities had an RPE. */
+export function weeklyLoad(activities: LoadInput[], today: string) {
+  const byDay = loadByDay(activities)
+  const weeks = [3, 2, 1, 0].map(k => {
+    let total = 0
+    for (let i = 1; i <= 7; i++) total += byDay.get(isoAdd(today, -(k * 7 + i))) ?? 0
+    return Math.round(total)
+  })
+  const dated = activities.filter(a => Number(a.duration_s) > 0)
+  const rated = dated.filter(a => Number(a.rpe) >= 1).length
+  const average = weeks.reduce((s, w) => s + w, 0) / 4
+  return {
+    weeks,
+    average: Math.round(average),
+    ratio: average > 0 ? weeks[3] / average : null,
+    rated,
+    total: dated.length,
+  }
 }
 
 /**
@@ -201,7 +233,7 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
 
   // Training balance: the last 7 days (ending yesterday) against the weekly average of the last 28 days ending
   // yesterday. The 28 days include those 7, as in the common coupled acute:chronic ratio.
-  const minutes = minutesByDay(activities)
+  const minutes = loadByDay(activities)
   const sum = (from: number, to: number) => {
     let total = 0
     for (let i = from; i <= to; i++) total += minutes.get(isoAdd(today, -i)) ?? 0
@@ -223,7 +255,7 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         [2, 0],
       ]),
       weight: WEIGHT.load,
-      detail: `pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan`,
+      detail: `pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan${activities.some(a => Number(a.rpe) >= 1) ? '' : ' (durasi saja, belum ada RPE)'}`,
     })
   }
 

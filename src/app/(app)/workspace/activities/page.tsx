@@ -21,7 +21,7 @@ export default async function ActivitiesPage() {
       <PageIntro
         eyebrow="GARMIN / AKTIVITAS ASLI"
         title="Aktivitasmu."
-        description="Data muncul setelah Garmin terhubung dan sinkronisasi berhasil. Gunakan tombol Sinkronkan di bagian atas."
+        description="Data muncul setelah Garmin terhubung dan sinkronisasi berhasil. Gunakan tombol Sinkronkan di bagian atas. Isi RPE (seberapa berat larinya terasa, 1 sampai 10) agar beban latihan lebih akurat."
       />
       {!session.ok ? (
         <Notice tone="error">{session.error.message}</Notice>
@@ -30,7 +30,7 @@ export default async function ActivitiesPage() {
       ) : (
         <Card>
           {activities?.length ? (
-            <ActivityTable activities={activities} />
+            <ActivityTable activities={activities} editableRpe />
           ) : (
             <EmptyState title="Belum ada aktivitas tersimpan.">
               Hubungkan Garmin di Pengaturan, lalu tekan Sinkronkan.

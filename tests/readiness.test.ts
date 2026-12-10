@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  loadByDay,
+  weeklyLoad,
   adjustSession,
   bandOf,
   readinessScore,
@@ -167,4 +169,26 @@ test('contradicting readings are named and lower the confidence', () => {
 
   const fine = readinessScore([row(0, 8, 60, 56, 80), ...history], [], TODAY)
   assert.ok(fine.score !== null && fine.conflicts.length === 0)
+})
+
+test('session-RPE load: a hard session weighs more than an easy one of the same length', () => {
+  const easy = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600, rpe: 3 }])
+  const hard = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600, rpe: 8 }])
+  assert.equal(Math.round(easy.get('2026-12-08')!), 36)
+  assert.equal(Math.round(hard.get('2026-12-08')!), 96)
+})
+
+test('without RPE the load falls back to plain minutes (RPE 5)', () => {
+  const none = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600 }])
+  assert.equal(Math.round(none.get('2026-12-08')!), 60)
+  const bad = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600, rpe: 0 }])
+  assert.equal(Math.round(bad.get('2026-12-08')!), 60)
+})
+
+test('weekly load splits four 7-day blocks ending yesterday and reports RPE coverage', () => {
+  const run = (day: string, rpe: number | null) => ({ started_at: `${day}T01:00:00Z`, duration_s: 3000, rpe })
+  const result = weeklyLoad([run('2026-12-09', 5), run('2026-12-01', 5), run('2026-11-20', null)], '2026-12-10')
+  assert.deepEqual(result.weeks, [0, 50, 50, 50])
+  assert.equal(result.total, 3)
+  assert.equal(result.rated, 2)
 })

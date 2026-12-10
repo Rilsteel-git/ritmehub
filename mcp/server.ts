@@ -158,6 +158,7 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
                 score: readiness.score,
                 band: readiness.band,
                 limitedData: readiness.limited,
+                conflictingData: readiness.conflicts,
                 components: readiness.components.map(c => ({
                   name: c.label,
                   score: Math.round(c.score),
@@ -209,7 +210,8 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
         paces: plan && {
           easy: paceText(plan.paces.easy),
           long: paceText(plan.paces.long),
-          tempo: paceText(plan.paces.tempo),
+          // The quality session runs at the target-event pace, not at a threshold pace.
+          targetEventPace: paceText(plan.paces.tempo),
         },
         weeks: plan?.weeks.slice(0, weeks).map(w => ({
           start: w.start,

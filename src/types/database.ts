@@ -23,6 +23,7 @@ type ActivityRow = {
   distance_m: number | null
   duration_s: number | null
   avg_hr: number | null
+  rpe: number | null
   source: string
   raw_summary: Json
   synced_at: string
@@ -96,6 +97,7 @@ export type Database = {
           | 'distance_m'
           | 'duration_s'
           | 'avg_hr'
+          | 'rpe'
           | 'source'
           | 'raw_summary'
           | 'synced_at'
