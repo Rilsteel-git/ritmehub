@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import type { ReactNode } from 'react'
 import Breadcrumb from '@/features/workspace/components/Breadcrumb'
 import SidebarNav from '@/features/workspace/components/SidebarNav'
 import SyncControl from '@/features/workspace/components/SyncControl'
 import { Badge, Icon } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
+import { isSupabaseConfigured } from '@/lib/env/public'
+import { getGarminApiKey } from '@/lib/env/server'
 
 export const metadata: Metadata = {
   title: { template: '%s · Ritme', default: 'Ritme' },
@@ -16,7 +19,10 @@ export const metadata: Metadata = {
  * Signed-in shell: dark sidebar, header with sync and account links, and the page. Each page checks access itself.
  * On mobile the sidebar is a top bar whose hamburger menu also holds the header's account actions.
  */
-export default function WorkspaceLayout({ children }: { children: ReactNode }) {
+export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
+  // Read per request: the key is set on the server and must never be baked into a prerendered shell.
+  await connection()
+  const garminConnected = isSupabaseConfigured() && getGarminApiKey() !== null
   return (
     <div className="min-h-screen bg-ws-canvas font-body text-[16px] leading-[1.65] text-ws-text antialiased md:grid md:grid-cols-[218px_minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)] [&_:focus-visible]:outline-ws-focus">
       <a
@@ -39,7 +45,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <p className="hidden font-mono text-[10px] tracking-[1.6px] text-[#a6bfba] md:block">PERSONAL WORKSPACE</p>
-        <SidebarNav />
+        <SidebarNav garminConnected={garminConnected} />
         <div className="mt-auto hidden border-t border-white/10 pt-5 md:block">
           <Badge className="border-white/15 bg-white/5 text-[#a6bfba]">PROTOTYPE v0.5</Badge>
           <p className="mt-3 font-heading text-[15px] leading-relaxed font-semibold text-[#e7efeb]">
@@ -60,7 +66,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
             <span className="hidden xl:block">
               <Badge>DATA DEMO</Badge>
             </span>
-            <SyncControl />
+            <SyncControl connected={garminConnected} />
             <Link
               href={routes.settings}
               aria-label="Pengaturan"
