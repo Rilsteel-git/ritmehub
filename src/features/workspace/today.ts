@@ -37,27 +37,50 @@ export function currentPlan(
 }
 
 export type TodayView = {
+  /** The day this view is about, and how it relates to the real today: past days only report, future days only plan. */
+  day: string
+  mode: 'today' | 'past' | 'future'
   ready: ReadinessScore
   symptom: Symptom | null
   planned: PlannedSession | null
   advice: Adjusted | null
   recovery: Recovery | null
   ranToday: boolean
+  /** Distance actually run on that day, in km. */
+  ranKm: number
 }
 
+/**
+ * The readiness estimate, check-in and session for one day. `today` is the real current day; `day` (default: today) is
+ * the day shown. A past day is scored only from data up to that day; a future day has no readiness, only its plan.
+ */
 export function decideToday(input: {
   daily: DailyInput[]
-  activities: (LoadInput & { started_at: string | null })[]
+  activities: (LoadInput & { started_at: string | null; distance_m?: number | string | null })[]
   checkins: CheckinDay[]
   plan: TrainingPlan | null
   today: string
+  day?: string
 }): TodayView {
-  const { daily, activities, checkins, plan, today } = input
-  const ready = readinessScore(daily, activities, today)
-  const symptom = checkins.find(c => c.day === today)?.status ?? null
-  const planned = plan?.weeks[0]?.sessions.find(s => s.date === today) ?? null
-  const ranToday = activities.some(a => localDay(a.started_at) === today)
-  const advice = planned ? adjustSession(planned, ready, ranToday, symptom) : null
-  const recovery = planned ? recoveryEstimate(planned.kind, ready.score === null ? null : ready.band, symptom) : null
-  return { ready, symptom, planned, advice, recovery, ranToday }
+  const { checkins, plan, today } = input
+  const day = input.day ?? today
+  const mode = day === today ? 'today' : day < today ? 'past' : 'future'
+  const daily = input.daily.filter(d => d.day <= day)
+  const activities = input.activities.filter(a => {
+    const d = localDay(a.started_at)
+    return d !== null && d <= day
+  })
+  const ready: ReadinessScore =
+    mode === 'future' ? { score: null, reason: 'no-recent-data' } : readinessScore(daily, activities, day)
+  const symptom = checkins.find(c => c.day === day)?.status ?? null
+  const planned = plan?.weeks.flatMap(w => w.sessions).find(s => s.date === day) ?? null
+  const onDay = activities.filter(a => localDay(a.started_at) === day)
+  const ranToday = onDay.length > 0
+  const ranKm = onDay.reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
+  const advice = mode === 'today' && planned ? adjustSession(planned, ready, ranToday, symptom) : null
+  const recovery =
+    mode === 'today' && planned
+      ? recoveryEstimate(planned.kind, ready.score === null ? null : ready.band, symptom)
+      : null
+  return { day, mode, ready, symptom, planned, advice, recovery, ranToday, ranKm }
 }

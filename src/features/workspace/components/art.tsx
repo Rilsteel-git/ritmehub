@@ -3,21 +3,24 @@ export function ReadinessDial({
   score,
   label,
   className = 'size-36',
+  dark = false,
 }: {
   score: number
   label: string
   className?: string
+  /** For the dark hero card: light track, lighter green and white numbers. */
+  dark?: boolean
 }) {
   const c = 2 * Math.PI * 42
   return (
     <svg viewBox="0 0 100 100" className={className} role="img" aria-label={label}>
-      <circle cx="50" cy="50" r="42" fill="none" stroke="#e7ebe5" strokeWidth="8" />
+      <circle cx="50" cy="50" r="42" fill="none" stroke={dark ? 'rgba(255,255,255,.12)' : '#e7ebe5'} strokeWidth="8" />
       <circle
         cx="50"
         cy="50"
         r="42"
         fill="none"
-        stroke="var(--color-ws-green)"
+        stroke={dark ? '#9cc4b1' : 'var(--color-ws-green)'}
         strokeWidth="8"
         strokeLinecap="round"
         strokeDasharray={`${(c * score) / 100} ${c}`}
@@ -35,10 +38,20 @@ export function ReadinessDial({
         strokeDashoffset={-(c * (score - 12)) / 100}
         transform="rotate(-90 50 50)"
       />
-      <text x="50" y="53" textAnchor="middle" className="fill-ws-text font-heading text-[26px] font-extrabold">
+      <text
+        x="50"
+        y="53"
+        textAnchor="middle"
+        className={`${dark ? 'fill-white' : 'fill-ws-text'} font-heading text-[28px] font-extrabold`}
+      >
         {score}
       </text>
-      <text x="50" y="67" textAnchor="middle" className="fill-ws-text-muted font-mono text-[6px]">
+      <text
+        x="50"
+        y="67"
+        textAnchor="middle"
+        className={`${dark ? 'fill-white/60' : 'fill-ws-text-muted'} font-mono text-[6px]`}
+      >
         / 100
       </text>
     </svg>

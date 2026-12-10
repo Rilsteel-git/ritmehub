@@ -54,3 +54,32 @@ test('days since sickness and the restarted plan', () => {
   const eased = currentPlan(rule, null, [{ day: iso(1), status: 'sakit' }], TODAY)!
   assert.ok(eased.weeks[0].km < rule.weeks[0].km)
 })
+
+test('a past day is scored only from data up to that day, and has no advice', () => {
+  const past = decideToday({
+    daily,
+    activities: [],
+    checkins: [{ day: iso(2), status: 'lemas' }],
+    plan,
+    today: TODAY,
+    day: iso(2),
+  })
+  assert.equal(past.mode, 'past')
+  assert.equal(past.symptom, 'lemas')
+  assert.equal(past.advice, null)
+  assert.notEqual(past.ready.score, null)
+})
+
+test('a future day only shows its plan: no readiness, no advice', () => {
+  const future = decideToday({ daily, activities: [], checkins: [], plan, today: TODAY, day: '2026-12-12' })
+  assert.equal(future.mode, 'future')
+  assert.equal(future.ready.score, null)
+  assert.equal(future.advice, null)
+})
+
+test('distance run on the chosen day is reported', () => {
+  const run = { started_at: `${iso(1)}T06:00:00+07:00`, duration_s: 2400, distance_m: 5200 }
+  const t = decideToday({ daily, activities: [run], checkins: [], plan, today: TODAY, day: iso(1) })
+  assert.equal(t.ranToday, true)
+  assert.equal(t.ranKm, 5.2)
+})

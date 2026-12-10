@@ -19,6 +19,12 @@ export async function loadTodayPanel(today: string) {
   const rule = active ? planForGoal(active, today, baselineFrom(data.activities, today)) : null
   const plan = currentPlan(rule, active?.ai_plan ?? null, checkins, today)
   return {
+    dateLabel: new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(`${today}T00:00:00Z`)),
     view: decideToday({ daily: data.daily, activities: data.activities, checkins, plan, today }),
     paces: plan?.paces ?? null,
   }

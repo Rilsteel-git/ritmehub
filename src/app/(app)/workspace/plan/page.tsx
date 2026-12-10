@@ -146,7 +146,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   const doneKm = [...byDay.values()].flat().reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
   const picked = sessionAt(selected)
   const left = profile.event ? daysUntil(profile.event, today) : null
-  const todayView = decideToday({ daily, activities, checkins, plan, today })
+  const todayView = decideToday({ daily, activities, checkins, plan, today, day: dates[selected] })
   const range =
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
@@ -258,8 +258,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         </>
       )}
 
-      <ReadinessPanel view={todayView} paces={plan?.paces ?? null} back={routes.plan} />
-
       <nav aria-label="Hari dalam pekan" className="my-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
         {dates.map((date, i) => {
           const planned = sessionAt(i)
@@ -290,6 +288,13 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           )
         })}
       </nav>
+
+      <ReadinessPanel
+        view={todayView}
+        paces={plan?.paces ?? null}
+        back={routes.plan}
+        dateLabel={`${DAY_NAMES[selected]}, ${dayNumber(dates[selected])} ${monthOf(dates[selected])}`}
+      />
 
       <div className={twoCols}>
         <Card>

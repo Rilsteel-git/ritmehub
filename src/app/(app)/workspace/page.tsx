@@ -43,7 +43,11 @@ export default async function DashboardPage() {
         daily={daily}
         recent={recent.data ?? []}
         thisWeek={thisWeek.data ?? []}
-        top={panel && <ReadinessPanel view={panel.view} paces={panel.paces} back={routes.dashboard} />}
+        top={
+          panel && (
+            <ReadinessPanel view={panel.view} paces={panel.paces} back={routes.dashboard} dateLabel={panel.dateLabel} />
+          )
+        }
       />
     </>
   )
