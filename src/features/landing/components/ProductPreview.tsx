@@ -93,8 +93,8 @@ function TodayView() {
         <span className={WS.green}>Progres terukur.</span>
       </h3>
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-[1.7fr_1fr]">
-        <div className="rounded-[20px] bg-[#191e1b] p-6 text-white">
+      <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="rounded-[20px] bg-[#191e1b] p-5 text-white sm:p-6">
           <span className="flex items-center gap-2 font-mono text-[9px] tracking-[1.5px] text-[#fc602f]">
             <Icon d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z" className="size-3.5" />
             SARAN COACH HARI INI
@@ -107,7 +107,7 @@ function TodayView() {
           <p className="mt-3 max-w-[420px] text-[13px] leading-relaxed text-white/70">
             Sesi ringan hari ini membantu tubuh menyerap interval kemarin, tanpa kehilangan konsistensi.
           </p>
-          <div className="mt-5 flex gap-6 border-t border-white/10 pt-4">
+          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/10 pt-4">
             <div>
               <strong className="font-heading text-[22px] font-extrabold">
                 6 <small className="text-[12px]">km</small>
@@ -140,7 +140,7 @@ function TodayView() {
         </Card>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         {previewMetrics.map(metric => (
           <Card key={metric.label} className="!p-4">
             <div className="flex items-start justify-between text-[12px] text-[#5c6661]">
@@ -149,7 +149,7 @@ function TodayView() {
                 <Icon d={metric.icon} className="size-3.5" />
               </span>
             </div>
-            <strong className="mt-2 block font-heading text-[26px] font-extrabold tracking-[-0.03em]">
+            <strong className="mt-2 block font-heading text-[22px] font-extrabold tracking-[-0.03em] sm:text-[26px]">
               {metric.value} <small className="text-[12px] font-semibold">{metric.unit}</small>
             </strong>
             <span className="text-[11px] text-[#5c6661]">{metric.note}</span>
@@ -286,10 +286,10 @@ export default function ProductPreview() {
             jadi lebih paham.
           </>
         }
-        aside="Ringkasan latihan, pemulihan, dan saran berikutnya dalam satu layar. Coba klik menu di sampingnya."
+        aside="Ringkasan latihan, pemulihan, dan saran berikutnya dalam satu layar. Coba pilih menunya untuk melihat isinya."
       />
 
-      <Reveal className="mt-12 overflow-hidden rounded-[26px] bg-[#191e1b] p-2 shadow-[0_40px_90px_#12171426]">
+      <Reveal className="mt-12 overflow-hidden rounded-[22px] bg-[#191e1b] p-1.5 shadow-[0_40px_90px_#12171426]">
         <div className="flex items-center gap-4 px-4 py-2.5">
           <span className="flex gap-1.5" aria-hidden="true">
             <i className="size-2.5 rounded-full bg-white/20" />
@@ -301,9 +301,11 @@ export default function ProductPreview() {
           </span>
         </div>
 
-        <div className={`grid overflow-hidden rounded-[20px] ${WS.bg} text-[#161c1a] md:grid-cols-[210px_1fr]`}>
-          <aside className={`${WS.sidebar} flex flex-col gap-5 p-4 text-[#c4cec6] md:min-h-[600px] md:p-5`}>
-            <div className="flex items-center gap-2.5 text-white">
+        <div
+          className={`grid overflow-hidden rounded-[20px] ${WS.bg} text-[#161c1a] grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)]`}
+        >
+          <aside className={`${WS.sidebar} flex min-w-0 flex-col gap-5 p-2 text-[#c4cec6] md:min-h-[600px] md:p-5`}>
+            <div className="hidden items-center gap-2.5 text-white md:flex">
               <span className="grid size-9 place-items-center rounded-[11px] bg-[#fc602f] font-heading text-[22px] font-extrabold tracking-[-1.5px] text-[#181a16]">
                 r.
               </span>
@@ -317,14 +319,18 @@ export default function ProductPreview() {
             <span className="hidden font-mono text-[9px] tracking-[1.6px] text-[#a6bfba] md:block">
               PERSONAL WORKSPACE
             </span>
-            <div role="group" aria-label="Menu contoh dashboard" className="flex gap-1 overflow-x-auto md:flex-col">
+            <div
+              role="group"
+              aria-label="Menu contoh dashboard"
+              className="flex gap-1 overflow-x-auto [scrollbar-width:none] md:flex-col"
+            >
               {NAV.map(item => (
                 <button
                   key={item.key}
                   type="button"
                   aria-pressed={item.key === view}
                   onClick={() => setView(item.key)}
-                  className="flex shrink-0 items-center gap-3 rounded-[10px] px-3.5 py-2.5 text-left text-[13px] transition-colors hover:bg-[#1b3b3d] hover:text-white aria-pressed:bg-[#fc602f] aria-pressed:font-bold aria-pressed:text-[#181a16]"
+                  className="flex shrink-0 items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[12px] md:gap-3 md:px-3.5 md:py-2.5 md:text-[13px] transition-colors hover:bg-[#1b3b3d] hover:text-white aria-pressed:bg-[#fc602f] aria-pressed:font-bold aria-pressed:text-[#181a16]"
                 >
                   <Icon d={item.icon} />
                   {item.label}
@@ -339,7 +345,9 @@ export default function ProductPreview() {
           </aside>
 
           <div className="min-w-0">
-            <div className={`flex h-14 items-center justify-between gap-3 border-b ${WS.line} bg-white/85 px-5`}>
+            <div
+              className={`flex h-12 items-center justify-between gap-3 border-b ${WS.line} bg-white/85 px-4 md:h-14 md:px-5`}
+            >
               <span className="text-[12px] text-[#5c6661]">Workspace / {label}</span>
               <div className="flex items-center gap-2.5">
                 <span
@@ -356,7 +364,7 @@ export default function ProductPreview() {
                 </span>
               </div>
             </div>
-            <div key={view} className="animate-fade-swap p-5 sm:p-7">
+            <div key={view} className="min-w-0 animate-fade-swap p-4 sm:p-7">
               <Current />
             </div>
           </div>

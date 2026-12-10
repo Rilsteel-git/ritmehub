@@ -58,7 +58,7 @@ export default function SportsBand() {
                 type="button"
                 aria-pressed={key === active}
                 onClick={() => setActive(key)}
-                className="group flex w-full items-center gap-4 text-left font-heading text-[clamp(42px,5.6vw,88px)] leading-[1.04] font-semibold tracking-[-0.05em] text-ink/30 transition-colors duration-500 aria-pressed:text-ink hover:text-ink/60"
+                className="group flex w-full items-center gap-4 text-left font-heading py-0.5 text-[clamp(38px,5.6vw,88px)] leading-[1.12] font-semibold tracking-[-0.05em] text-ink/30 transition-colors duration-500 aria-pressed:text-ink hover:text-ink/60"
               >
                 {sportExamples[key].name}
                 <span
