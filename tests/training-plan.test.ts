@@ -129,3 +129,11 @@ test('the long run is the longest session of the week for every number of traini
     }
   }
 })
+
+test('a low Body Battery peak counts as a recovery signal', () => {
+  const day = { day: '2026-12-10', sleep_seconds: 8 * 3600, hrv_last_night: null, resting_hr: null }
+  assert.equal(readiness([{ ...day, body_battery_high: 90 }], '2026-12-10').level, 'normal')
+  const low = readiness([{ ...day, body_battery_high: 40 }], '2026-12-10')
+  assert.equal(low.level, 'ringan')
+  assert.equal(low.reasons.length, 1)
+})

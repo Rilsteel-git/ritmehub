@@ -73,7 +73,7 @@ test('the summary sent to the AI has no dates or raw daily rows', () => {
     { day: '2026-12-09', sleep_seconds: 7 * 3600, hrv_last_night: 60, resting_hr: 55 },
     { day: '2026-12-08', sleep_seconds: 6 * 3600, hrv_last_night: 50, resting_hr: 57 },
   ])
-  assert.deepEqual(wellness, { daysWithData: 2, sleepHours: 6.5, hrv: 55, restingHr: 56 })
+  assert.deepEqual(wellness, { daysWithData: 2, sleepHours: 6.5, hrv: 55, restingHr: 56, bodyBatteryPeak: null })
   const text = JSON.stringify(
     planSummary(plan, {
       goal: 'Half marathon',

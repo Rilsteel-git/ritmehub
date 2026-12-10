@@ -64,6 +64,10 @@ type GarminDailyRow = {
   stress_level: number | null
   hrv_last_night: number | null
   hrv_status: string | null
+  body_battery_high: number | null
+  body_battery_low: number | null
+  body_battery_charged: number | null
+  body_battery_drained: number | null
   raw: Json
   synced_at: string
 }
@@ -107,6 +111,10 @@ export type Database = {
           | 'max_hr'
           | 'stress_level'
           | 'hrv_last_night'
+          | 'body_battery_high'
+          | 'body_battery_low'
+          | 'body_battery_charged'
+          | 'body_battery_drained'
           | 'hrv_status'
           | 'raw'
           | 'synced_at'

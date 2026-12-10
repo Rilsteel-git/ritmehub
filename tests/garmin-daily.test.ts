@@ -42,6 +42,10 @@ test('merges every endpoint into one row per day', () => {
       stress_level: 31,
       hrv_last_night: 48,
       hrv_status: 'BALANCED',
+      body_battery_high: null,
+      body_battery_low: null,
+      body_battery_charged: null,
+      body_battery_drained: null,
       raw: undefined,
     },
   )
@@ -92,4 +96,32 @@ test('rows are sorted by day and keep only the heart-rate summary in raw', () =>
 
 test('recentDays lists the last days oldest first and includes today', () => {
   assert.deepEqual(recentDays(3, new Date('2026-12-10T05:00:00Z')), ['2026-12-08', '2026-12-09', '2026-12-10'])
+})
+
+test('body battery gives the day high, low, charged and drained', () => {
+  const rows = mapDaily('u', {
+    bodyBattery: [
+      {
+        date: '2026-12-09',
+        charged: 62,
+        drained: 48,
+        bodyBatteryValueDescriptorDTOList: [
+          { bodyBatteryValueDescriptorIndex: 0, bodyBatteryValueDescriptorKey: 'timestamp' },
+          { bodyBatteryValueDescriptorIndex: 1, bodyBatteryValueDescriptorKey: 'bodyBatteryStatus' },
+          { bodyBatteryValueDescriptorIndex: 2, bodyBatteryValueDescriptorKey: 'bodyBatteryLevel' },
+        ],
+        bodyBatteryValuesArray: [
+          [1, 'MEASURED', 35],
+          [2, 'MEASURED', 88],
+          [3, 'MEASURED', 54],
+          [4, 'MEASURED', null],
+        ],
+      },
+      { date: '2026-12-10', charged: null, drained: null, bodyBatteryValuesArray: [] },
+    ],
+  })
+  assert.equal(rows[0].body_battery_high, 88)
+  assert.equal(rows[0].body_battery_low, 35)
+  assert.equal(rows[0].body_battery_charged, 62)
+  assert.equal(rows[1].body_battery_high, null)
 })

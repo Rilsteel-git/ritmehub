@@ -16,6 +16,7 @@ type DailyInput = {
   sleep_seconds: number | null
   hrv_last_night: number | null
   resting_hr: number | null
+  body_battery_high?: number | null
 }
 const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
 const round = (n: number | null, digits = 0) => (n === null ? null : Math.round(n * 10 ** digits) / 10 ** digits)
@@ -29,6 +30,7 @@ export function wellnessSummary(daily: DailyInput[]) {
     sleepHours: round(mean(pick(d => d.sleep_seconds)) === null ? null : mean(pick(d => d.sleep_seconds))! / 3600, 1),
     hrv: round(mean(pick(d => d.hrv_last_night))),
     restingHr: round(mean(pick(d => d.resting_hr))),
+    bodyBatteryPeak: round(mean(pick(d => d.body_battery_high ?? null))),
   }
 }
 

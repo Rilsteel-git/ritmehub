@@ -204,6 +204,7 @@ type DailyInput = {
   sleep_seconds: number | null
   hrv_last_night: number | null
   resting_hr: number | null
+  body_battery_high?: number | null
 }
 const avg = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
@@ -224,5 +225,8 @@ export function readiness(daily: DailyInput[], today: string): Readiness {
   const hrs = before.map(d => d.resting_hr).filter((v): v is number => v !== null)
   if (latest.resting_hr !== null && hrs.length >= 3 && latest.resting_hr > avg(hrs) + 5)
     reasons.push('Denyut istirahat lebih tinggi dari biasanya.')
+  // Garmin calls a day's peak of 50 or less "low": the body has not recharged much overnight.
+  if (latest.body_battery_high != null && latest.body_battery_high <= 50)
+    reasons.push('Body Battery tertinggi hari ini rendah, tubuh belum banyak terisi ulang.')
   return { level: reasons.length >= 2 ? 'istirahat' : reasons.length === 1 ? 'ringan' : 'normal', reasons }
 }
