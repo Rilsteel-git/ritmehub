@@ -13,6 +13,7 @@ import { validDay } from '../history'
 import { routes } from '../nav'
 import { readDemoState, writeDemoState } from './demo-store'
 import { deleteAiKey, saveAiKey } from '@/features/ai/key-store'
+import { isSymptom, saveCheckin } from './checkins'
 import { deleteGoal, saveGoal, updateGoal } from './goals-store'
 import { refreshAiPlan } from './plan-data'
 import { todayIso } from '../plan'
@@ -257,4 +258,15 @@ export async function syncGarmin(): Promise<SyncResult> {
   ]
   const suffix = result.partial || result.activities === null || result.days === null ? ' (sebagian)' : ''
   return { ok: true, message: `Tersinkron: ${parts.join(', ')}${suffix}.`, at: Date.now() }
+}
+
+/** One-tap symptom check-in for today. The day is always today in Jakarta time, never taken from the form. */
+export async function saveCheckinAction(form: FormData) {
+  await requireWorkspace(routes.plan)
+  const status = text(form, 'status')
+  if (!isSymptom(status) || !isSupabaseConfigured()) redirect(routes.plan)
+  const session = await ownerSession()
+  if (session.ok) await saveCheckin(session.supabase, session.user.id, todayIso(), status)
+  revalidatePath(routes.plan)
+  redirect(routes.plan)
 }

@@ -1,7 +1,13 @@
 // Unit tests for the rule-based training plan. Run: npm test (node --test, native TypeScript).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { baselineFrom, buildPlan, derivePaces, formatPaceRange } from '../src/features/workspace/training-plan.ts'
+import {
+  baselineFrom,
+  buildPlan,
+  derivePaces,
+  formatPaceRange,
+  returnFromIllness,
+} from '../src/features/workspace/training-plan.ts'
 
 const base = {
   goal: 'Half marathon',
@@ -103,4 +109,19 @@ test('the long run is the longest session of the week for every number of traini
       for (const s of w.sessions) assert.ok(long.km >= s.km, `${availableDays} days, week ${w.start}`)
     }
   }
+})
+
+test('after sickness the rest of the week restarts lower and tempo becomes easy', () => {
+  const plan = buildPlan({ ...base, availableDays: 4, eventDate: '2027-04-04' })!
+  const today = base.today
+  const eased = returnFromIllness(plan, 1, today)
+  const before = plan.weeks[0].sessions.filter(s => s.date >= today)
+  const after = eased.weeks[0].sessions.filter(s => s.date >= today)
+  assert.ok(after.length === before.length && after.every((s, i) => s.km <= before[i].km))
+  assert.ok(after.every(s => s.kind !== 'quality'))
+  assert.ok(eased.weeks[0].km < plan.weeks[0].km)
+  assert.match(eased.weeks[0].note ?? '', /setelah sakit/)
+  assert.deepEqual(returnFromIllness(plan, null, today), plan)
+  assert.deepEqual(returnFromIllness(plan, 9, today), plan)
+  assert.equal(plan.weeks[1].km, eased.weeks[1].km)
 })

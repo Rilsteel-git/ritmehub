@@ -34,11 +34,12 @@ const goals = [
     status: 'active',
   },
 ]
+let checkins: { day: string; status: string }[] = []
 const seen: string[] = []
 const call: Call = async (fn, args) => {
   seen.push(fn)
   assert.ok(typeof args === 'object')
-  return fn === 'mcp_daily' ? daily : fn === 'mcp_goals' ? goals : []
+  return fn === 'mcp_daily' ? daily : fn === 'mcp_goals' ? goals : fn === 'mcp_checkins' ? checkins : []
 }
 
 async function connect() {
@@ -87,4 +88,12 @@ test('invalid arguments are rejected before any lookup', async () => {
   const result = await (await connect()).callTool({ name: 'ritme_wellness', arguments: { days: 500 } })
   assert.equal(result.isError, true)
   assert.equal(seen.length, 0)
+})
+
+test('a sickness check-in turns today into rest', async () => {
+  checkins = [{ day: '2026-12-10', status: 'sakit' }]
+  const out = parse(await (await connect()).callTool({ name: 'ritme_today', arguments: {} }))
+  checkins = []
+  assert.equal(out.symptomCheckin, 'sakit')
+  assert.equal(out.suggestion === null || out.suggestion.kind === 'rest', true)
 })

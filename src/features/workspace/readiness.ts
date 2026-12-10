@@ -3,9 +3,10 @@
  *
  * It is NOT Garmin's Training Readiness: Garmin's formula is not published and its score is not available through the
  * Personal API. This borrows ideas from open, documented sources: a weighted composite of sleep, HRV, resting heart
- * rate and training balance (Intervals Companion), baselines from the owner's own recent days (ImReady4Py) and the
- * acute:chronic load ratio with 0.8 to 1.3 as the comfortable zone (Gabbett 2016, used by LoadSense). Weights are
- * renormalised over what is actually available; with too little data the estimate says so instead of guessing.
+ * rate, stress, Body Battery and training balance (Intervals Companion), baselines from the owner's own recent days
+ * (ImReady4Py) and the acute:chronic load ratio with 0.8 to 1.3 as the comfortable zone (Gabbett 2016, used by
+ * LoadSense). Weights are renormalised over what is actually available; with too little data the estimate says so
+ * instead of guessing. A symptom check-in (fever, sick) always overrides the numbers: the body says rest.
  */
 import type { PlannedSession } from './training-plan.ts'
 
@@ -33,17 +34,21 @@ export type DailyInput = {
   hrv_last_night: number | null
   resting_hr: number | null
   body_battery_high?: number | null
+  stress_level?: number | null
 }
 export type LoadInput = { started_at: string | null; duration_s: number | string | null }
 
-export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery'
+export type Symptom = 'sehat' | 'lemas' | 'demam' | 'sakit'
+export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery' | 'stress'
 export type Component = { key: ComponentKey; label: string; score: number; weight: number; detail: string }
 export type Band = 'siap' | 'cukup' | 'rendah' | 'sangat-rendah'
 export type ReadinessScore =
   | { score: null; reason: 'no-recent-data' | 'too-little-data' }
   | { score: number; band: Band; components: Component[]; limited: boolean }
 
-const WEIGHT: Record<ComponentKey, number> = { sleep: 30, hrv: 25, load: 20, rhr: 15, battery: 10 }
+const WEIGHT: Record<ComponentKey, number> = { sleep: 30, hrv: 25, load: 20, rhr: 15, battery: 10, stress: 10 }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const dayLabel = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 const MIN_BASELINE_DAYS = 5
 
 export const bandOf = (score: number): Band =>
@@ -67,11 +72,11 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
   const latest = sorted[0]
   if (!latest || latest.day < isoAdd(today, -2)) return { score: null, reason: 'no-recent-data' }
   const parts: Component[] = []
-  // Each metric uses its newest value from the last two days (sleep and HRV often land on the previous day's row),
-  // and its baseline is the owner's other days of the last four weeks.
-  const recentDays = sorted.filter(d => d.day >= isoAdd(today, -2))
-  const newest = (pick: (d: DailyInput) => number | null | undefined) => {
-    const row = recentDays.find(d => pick(d) != null)
+  // Each metric uses its newest value (sleep and HRV from today or yesterday only, the rest from the last two days;
+  // sleep and HRV often land on the previous day's row) and is labelled with its date when it is not today's. Its
+  // baseline is the owner's other days of the last four weeks.
+  const newest = (pick: (d: DailyInput) => number | null | undefined, maxAgeDays = 2) => {
+    const row = sorted.find(d => d.day >= isoAdd(today, -maxAgeDays) && pick(d) != null)
     return row ? { row, value: pick(row) as number } : null
   }
   const baseline = (pick: (d: DailyInput) => number | null, except: DailyInput) =>
@@ -81,7 +86,8 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       .map(pick)
       .filter((v): v is number => v !== null)
 
-  const sleep = newest(d => d.sleep_seconds)
+  const sleep = newest(d => d.sleep_seconds, 1)
+  const when = (day: string) => (day === today ? 'semalam' : dayLabel(day))
   if (sleep) {
     const hours = (n: number) => n / 3600
     const points: [number, number][] = [
@@ -91,10 +97,11 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       [7, 85],
       [8, 100],
     ]
+    // Only consecutive nights count: the night itself and the two before it, never older nights across a gap.
     const nights = sorted
+      .filter(d => d.day <= sleep.row.day && d.day >= isoAdd(sleep.row.day, -2))
       .map(d => d.sleep_seconds)
       .filter((v): v is number => v !== null)
-      .slice(0, 3)
     const last = curve(hours(sleep.value), points)
     const mean = curve(hours(avg(nights)), points)
     parts.push({
@@ -102,11 +109,11 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       label: 'Tidur',
       score: nights.length >= 2 ? 0.6 * last + 0.4 * mean : last,
       weight: WEIGHT.sleep,
-      detail: `${hours(sleep.value).toFixed(1).replace('.', ',')} jam semalam`,
+      detail: `${hours(sleep.value).toFixed(1).replace('.', ',')} jam (tidur ${when(sleep.row.day)})`,
     })
   }
 
-  const hrv = newest(d => d.hrv_last_night)
+  const hrv = newest(d => d.hrv_last_night, 1)
   const hrvBase = hrv ? baseline(d => d.hrv_last_night, hrv.row) : []
   if (hrv && hrvBase.length >= MIN_BASELINE_DAYS) {
     const ratio = hrv.value / avg(hrvBase)
@@ -120,7 +127,7 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         [1, 100],
       ]),
       weight: WEIGHT.hrv,
-      detail: `${Math.round(ratio * 100)}% dari rata-ratamu`,
+      detail: `${Math.round(ratio * 100)}% dari rata-ratamu (${when(hrv.row.day)})`,
     })
   }
 
@@ -152,7 +159,25 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       detail: `puncak ${battery.value}`,
     })
 
-  // Training balance: the last 7 days (ending yesterday) against the weekly average of the 28 days before them.
+  const stress = newest(d => d.stress_level)
+  if (stress)
+    parts.push({
+      key: 'stress',
+      label: 'Stres',
+      // Garmin's own bands: 0 to 25 rest, 26 to 50 low, 51 to 75 medium, 76 to 100 high.
+      score: curve(stress.value, [
+        [25, 100],
+        [40, 85],
+        [55, 60],
+        [75, 25],
+        [100, 0],
+      ]),
+      weight: WEIGHT.stress,
+      detail: `rata-rata ${stress.value}`,
+    })
+
+  // Training balance: the last 7 days (ending yesterday) against the weekly average of the last 28 days ending
+  // yesterday. The 28 days include those 7, as in the common coupled acute:chronic ratio.
   const minutes = minutesByDay(activities)
   const sum = (from: number, to: number) => {
     let total = 0
@@ -193,20 +218,42 @@ export type Adjusted = {
 }
 
 const FACTOR: Record<Band, number> = { siap: 1, cukup: 0.85, rendah: 0.7, 'sangat-rendah': 0 }
+const ORDER: Band[] = ['siap', 'cukup', 'rendah', 'sangat-rendah']
+const SICK_NOTE =
+  'Kamu mencatat demam atau sakit: istirahat penuh hari ini. Latihan baru dilanjutkan setelah pulih; bila gejalanya berat atau berlangsung lama, periksakan ke tenaga kesehatan.'
 
 /**
- * What to do with today's planned session given the estimate. The race session is never changed, missed kilometres are
- * never added back, and nothing changes once today's run is already done or when the estimate is missing.
+ * What to do with today's planned session given the estimate and the symptom check-in. Fever or sickness always means
+ * rest. The race session is never changed automatically, missed kilometres are never added back, and nothing changes
+ * once today's run is already done.
  */
-export function adjustSession(session: PlannedSession, result: ReadinessScore, alreadyRan: boolean): Adjusted {
+export function adjustSession(
+  session: PlannedSession,
+  result: ReadinessScore,
+  alreadyRan: boolean,
+  symptom: Symptom | null = null,
+): Adjusted {
   const same: Adjusted = { km: session.km, kind: session.kind, changed: false, note: null }
-  if (result.score === null || alreadyRan) return same
+  if (alreadyRan) return same
+  if (symptom === 'demam' || symptom === 'sakit')
+    return session.kind === 'race'
+      ? { ...same, note: `${SICK_NOTE} Hari event tidak diubah otomatis, tapi jangan berlari dengan demam atau sakit.` }
+      : { km: 0, kind: 'rest', changed: true, note: SICK_NOTE }
+
+  let band: Band | null = result.score === null ? null : result.band
+  // Feeling weak caps the day at "cukup" even when the numbers look fine.
+  if (symptom === 'lemas' && (band === null || ORDER.indexOf(band) < 1)) band = 'cukup'
+  if (band === null) return same
+  const prefix = symptom === 'lemas' ? 'Kamu mencatat badan lemas. ' : ''
+  const thin = result.score !== null && result.limited ? ' Datanya masih sedikit, jadi ini perkiraan kasar.' : ''
+
   if (session.kind === 'race')
-    return result.band === 'rendah' || result.band === 'sangat-rendah'
-      ? { ...same, note: 'Hari event tidak diubah otomatis. Dengarkan tubuhmu dan mulai lebih pelan dari rencana.' }
+    return band === 'rendah' || band === 'sangat-rendah'
+      ? {
+          ...same,
+          note: `${prefix}Hari event tidak diubah otomatis. Dengarkan tubuhmu dan mulai lebih pelan dari rencana.`,
+        }
       : same
-  // With only a few signals a very low score is not firm enough to send someone home: treat it as "low" instead.
-  const band: Band = result.limited && result.band === 'sangat-rendah' ? 'rendah' : result.band
   const factor = FACTOR[band]
   if (factor === 1) return same
   if (factor === 0)
@@ -214,17 +261,18 @@ export function adjustSession(session: PlannedSession, result: ReadinessScore, a
       km: 0,
       kind: 'rest',
       changed: true,
-      note: 'Kesiapan sangat rendah. Istirahat atau jalan santai hari ini; jarak yang terlewat tidak perlu dikejar.',
+      note: `${prefix}Kesiapan sangat rendah. Istirahat atau jalan santai hari ini; jarak yang terlewat tidak perlu dikejar.${thin}`,
     }
   const kind = band === 'rendah' && session.kind === 'quality' ? 'easy' : session.kind
-  const km = Math.max(1, Math.round(session.km * factor * 2) / 2)
   return {
-    km,
+    km: Math.max(1, Math.round(session.km * factor * 2) / 2),
     kind,
     changed: true,
     note:
-      kind !== session.kind
+      prefix +
+      (kind !== session.kind
         ? 'Sesi tempo diganti easy run yang lebih pendek. Jarak yang terlewat tidak perlu dikejar.'
-        : 'Jarak dikurangi sedikit. Jarak yang terlewat tidak perlu dikejar.',
+        : 'Jarak dikurangi sedikit. Jarak yang terlewat tidak perlu dikejar.') +
+      thin,
   }
 }

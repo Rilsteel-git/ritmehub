@@ -6,7 +6,7 @@ Server MCP yang berjalan **hanya di komputermu** (stdio, tanpa alamat publik). C
 
 | Tool | Isi |
 | --- | --- |
-| `ritme_today` | Perkiraan kesiapan 0–100 beserta komponennya, dan saran penyesuaian sesi hari ini |
+| `ritme_today` | Perkiraan kesiapan 0–100 beserta komponennya, check-in gejala hari ini, dan saran penyesuaian sesi hari ini |
 | `ritme_wellness` | Ringkasan harian: tidur, HRV, denyut istirahat, stres, Body Battery, langkah |
 | `ritme_activities` | Aktivitas terbaru: jarak, durasi, detak rata-rata |
 | `ritme_plan` | Target aktif dan rencana beberapa pekan ke depan |
@@ -38,4 +38,4 @@ Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
 - Database hanya menyimpan hash token. Fungsi `mcp_daily`, `mcp_activities`, dan `mcp_goals` memeriksa hash, hanya mengembalikan baris milik pemilik token, dan tidak bisa menulis.
 - Tidak memakai service role key. Yang dipakai hanya publishable key dan token.
 - Data yang dibaca Claude lewat MCP masuk ke percakapan, jadi perlakukan seperti data kesehatan pribadi.
-- Migrasi `0010_mcp_read_access.sql` sudah ada di staging. Untuk production perlu persetujuan terpisah.
+- Migrasi `0010_mcp_read_access.sql` dan `0012_mcp_checkins.sql` sudah ada di staging. Untuk production perlu persetujuan terpisah.

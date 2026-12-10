@@ -44,6 +44,13 @@ type GoalRow = {
   ai_plan: AiPlanRecord | null
 }
 
+type CheckinRow = {
+  user_id: string
+  day: string
+  status: 'sehat' | 'lemas' | 'demam' | 'sakit'
+  updated_at: string
+}
+
 type GarminConnectionRow = {
   user_id: string
   connected_at: string
@@ -130,6 +137,12 @@ export type Database = {
         Update: Partial<GarminConnectionRow>
         Relationships: []
       }
+      daily_checkins: {
+        Row: CheckinRow
+        Insert: WithDefaults<CheckinRow, 'updated_at'>
+        Update: Partial<CheckinRow>
+        Relationships: []
+      }
       goals: {
         Row: GoalRow
         Insert: WithDefaults<
@@ -167,3 +180,4 @@ export type Activity = ActivityRow
 export type Goal = GoalRow
 export type GarminConnection = GarminConnectionRow
 export type GarminDaily = GarminDailyRow
+export type Checkin = CheckinRow

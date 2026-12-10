@@ -88,14 +88,59 @@ test('the session follows the readiness band', () => {
   assert.deepEqual([rest.kind, rest.km], ['rest', 0])
 })
 
-test('a very low score from few signals only lightens the session', () => {
+test('a very low score always suggests rest, with a note when the data is thin', () => {
   const limited: ReadinessScore = { ...at(20), limited: true } as ReadinessScore
   const a = adjustSession(session('long', 12), limited, false)
-  assert.deepEqual([a.kind, a.km], ['long', 8.5])
+  assert.deepEqual([a.kind, a.km], ['rest', 0])
+  assert.match(a.note ?? '', /masih sedikit/)
+})
+
+test('fever or sickness means rest whatever the numbers say, and the race is left to the owner', () => {
+  for (const symptom of ['demam', 'sakit'] as const) {
+    const a = adjustSession(session('quality', 8), at(95), false, symptom)
+    assert.deepEqual([a.kind, a.km, a.changed], ['rest', 0, true])
+  }
+  const noScore = adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false, 'sakit')
+  assert.equal(noScore.kind, 'rest')
+  const race = adjustSession(session('race', 21), at(95), false, 'demam')
+  assert.equal(race.km, 21)
+  assert.match(race.note ?? '', /jangan berlari/)
+  assert.equal(adjustSession(session('easy', 6), at(10), true, 'sakit').changed, false)
+})
+
+test('feeling weak caps the day at "cukup" but never lifts a lower band', () => {
+  assert.equal(adjustSession(session('easy', 6), at(90), false, 'lemas').km, 5)
+  assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false, 'lemas').km, 5)
+  assert.equal(adjustSession(session('easy', 6), at(40), false, 'lemas').km, 4)
+  assert.equal(adjustSession(session('easy', 6), at(90), false, 'sehat').changed, false)
 })
 
 test('the race, a finished run and a missing estimate are never adjusted', () => {
   assert.equal(adjustSession(session('race', 21), at(20), false).km, 21)
   assert.equal(adjustSession(session('easy', 6), at(20), true).changed, false)
   assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false).changed, false)
+})
+
+test('only consecutive nights are averaged and the sleep is labelled with its date', () => {
+  // Today has no sleep; yesterday does; a long gap sits before it. The old nights must not drag the average.
+  const rows = [row(0, null, null, null, 75), row(1, 8, 60, 55, 80), row(6, 4, 60, 55, 80), row(7, 4, 60, 55, 80)]
+  const r = readinessScore([...rows, ...history.slice(3)], [], TODAY)
+  assert.ok(r.score !== null)
+  const sleep = r.score !== null ? r.components.find(c => c.key === 'sleep')! : null
+  assert.ok(sleep && sleep.score >= 99, `sleep ${sleep?.score}`)
+  assert.match(sleep?.detail ?? '', /tidur 9 Des/)
+})
+
+test('sleep older than yesterday is not used', () => {
+  const rows = [row(0, null, null, null, 75), row(2, 8, 60, 55, 80), ...history.slice(2)].map(r =>
+    r.day === iso(2) ? r : { ...r, sleep_seconds: null },
+  )
+  const r = readinessScore(rows, [], TODAY)
+  assert.ok(r.score !== null && !r.components.some(c => c.key === 'sleep'))
+})
+
+test('high stress lowers the estimate and low stress does not', () => {
+  const calm = readinessScore([{ ...row(0, 8, 60, 55, 80), stress_level: 20 }, ...history], [], TODAY)
+  const tense = readinessScore([{ ...row(0, 8, 60, 55, 80), stress_level: 80 }, ...history], [], TODAY)
+  assert.ok(calm.score !== null && tense.score !== null && tense.score < calm.score)
 })

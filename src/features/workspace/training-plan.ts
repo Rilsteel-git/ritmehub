@@ -196,3 +196,30 @@ export function baselineFrom(
     paceSPerKm: meters > 0 ? seconds / (meters / 1000) : null,
   }
 }
+
+/**
+ * After fever or sickness the current week restarts lower: from today on, the remaining sessions are cut to half within
+ * two days of the sickness and to 70% within a week, tempo becomes easy, and the event session is left alone. Nothing
+ * is made up later. `daysSinceSick` is null when there was no recent sickness.
+ */
+export function returnFromIllness(plan: TrainingPlan, daysSinceSick: number | null, today: string): TrainingPlan {
+  const week = plan.weeks[0]
+  if (daysSinceSick === null || daysSinceSick > 7 || !week) return plan
+  const factor = daysSinceSick <= 2 ? 0.5 : 0.7
+  const sessions = week.sessions.map(s => {
+    if (s.kind === 'race' || s.date < today) return s
+    const kind: SessionKind = s.kind === 'quality' ? 'easy' : s.kind
+    return {
+      ...s,
+      kind,
+      km: Math.max(1, half(s.km * factor)),
+      pace: kind !== s.kind ? plan.paces.easy : s.pace,
+    }
+  })
+  const total = Math.round(sessions.reduce((sum, s) => sum + s.km, 0) * 10) / 10
+  const note = `Pekan kembali setelah sakit: sisa sesi dikurangi ${Math.round((1 - factor) * 100)}% dan naik bertahap.`
+  return {
+    ...plan,
+    weeks: [{ ...week, sessions, km: total, note: week.note ? `${week.note} ${note}` : note }, ...plan.weeks.slice(1)],
+  }
+}

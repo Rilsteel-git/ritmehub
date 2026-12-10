@@ -5,11 +5,17 @@
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import * as z from 'zod'
-import { adjustSession, readinessScore, type DailyInput } from '../src/features/workspace/readiness.ts'
-import { baselineFrom, buildPlan, formatPaceRange, type PaceRange } from '../src/features/workspace/training-plan.ts'
+import { adjustSession, readinessScore, type DailyInput, type Symptom } from '../src/features/workspace/readiness.ts'
+import {
+  baselineFrom,
+  buildPlan,
+  formatPaceRange,
+  returnFromIllness,
+  type PaceRange,
+} from '../src/features/workspace/training-plan.ts'
 
 export type Call = (
-  fn: 'mcp_daily' | 'mcp_activities' | 'mcp_goals',
+  fn: 'mcp_daily' | 'mcp_activities' | 'mcp_goals' | 'mcp_checkins',
   args: Record<string, unknown>,
 ) => Promise<unknown[]>
 
@@ -37,6 +43,12 @@ type GoalRow = {
 /** Today in Jakarta time (UTC+7), YYYY-MM-DD. */
 export const jakartaToday = (now = new Date()) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)
 
+type Checkin = { day: string; status: Symptom }
+/** Days since the last fever or sickness check-in, or null. */
+const daysSinceSick = (checkins: Checkin[], today: string) => {
+  const sick = checkins.find(c => c.status === 'demam' || c.status === 'sakit')
+  return sick ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${sick.day}T00:00:00Z`)) / 86_400_000) : null
+}
 const hours = (s: number | null) => (s === null ? null : Math.round((s / 3600) * 10) / 10)
 const paceText = (range: PaceRange | null) => (range ? `${formatPaceRange(range)} /km` : null)
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] })
@@ -108,11 +120,13 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
     },
     async () => {
       const today = jakartaToday(now())
-      const [daily, activities, goals] = await Promise.all([
+      const [daily, activities, goals, checkins] = await Promise.all([
         rows<Daily>('mcp_daily', { p_days: 35 }),
         rows<Activity>('mcp_activities', { p_days: 35 }),
         rows<GoalRow>('mcp_goals'),
+        rows<Checkin>('mcp_checkins', { p_days: 7 }),
       ])
+      const symptom = checkins.find(c => c.day === today)?.status ?? null
       const readiness = readinessScore(daily, activities, today)
       const active = goals.find(g => g.status === 'active')
       const plan = active?.available_days
@@ -128,11 +142,15 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
             ),
           })
         : null
-      const planned = plan?.weeks[0]?.sessions.find(s => s.date === today) ?? null
+      const planned =
+        (plan ? returnFromIllness(plan, daysSinceSick(checkins, today), today) : null)?.weeks[0]?.sessions.find(
+          s => s.date === today,
+        ) ?? null
       const ranToday = activities.some(a => a.started_at && jakartaToday(new Date(a.started_at)) === today)
-      const advice = planned ? adjustSession(planned, readiness, ranToday) : null
+      const advice = planned ? adjustSession(planned, readiness, ranToday, symptom) : null
       return text({
         today,
+        symptomCheckin: symptom,
         readiness:
           readiness.score === null
             ? { score: null, reason: readiness.reason }
@@ -162,13 +180,14 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
     },
     async ({ weeks }) => {
       const today = jakartaToday(now())
-      const [activities, goals] = await Promise.all([
+      const [activities, goals, checkins] = await Promise.all([
         rows<Activity>('mcp_activities', { p_days: 35 }),
         rows<GoalRow>('mcp_goals'),
+        rows<Checkin>('mcp_checkins', { p_days: 7 }),
       ])
       const active = goals.find(g => g.status === 'active')
       if (!active) return text({ target: null, note: 'Belum ada target aktif.' })
-      const plan = active.available_days
+      const built = active.available_days
         ? buildPlan({
             goal: active.title,
             eventDate: active.event_date,
@@ -178,6 +197,7 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
             baseline: baselineFrom(activities, today),
           })
         : null
+      const plan = built ? returnFromIllness(built, daysSinceSick(checkins, today), today) : null
       return text({
         target: {
           goal: active.title,

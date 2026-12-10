@@ -22,10 +22,11 @@ import { routes } from '@/features/workspace/nav'
 import { daysUntil, isRecent, localDay, todayIso, weekDates } from '@/features/workspace/plan'
 import { hasAiKey } from '@/features/ai/key-store'
 import { applyAiPlan } from '@/features/workspace/ai-plan'
-import { regenerateAiPlan } from '@/features/workspace/server/actions'
+import { regenerateAiPlan, saveCheckinAction } from '@/features/workspace/server/actions'
+import { listCheckins, type CheckinDay } from '@/features/workspace/server/checkins'
 import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
 import { readTargets } from '@/features/workspace/server/goals-store'
-import { adjustSession, readinessScore, type Band } from '@/features/workspace/readiness'
+import { adjustSession, readinessScore, type Band, type Symptom } from '@/features/workspace/readiness'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { finishToSeconds } from '@/features/workspace/targets'
 import {
@@ -34,6 +35,7 @@ import {
   formatPace,
   formatPaceRange,
   GOAL_KM,
+  returnFromIllness,
   type PaceRange,
   type Phase,
   type SessionKind,
@@ -80,6 +82,14 @@ const PHASE_LABEL: Record<Phase, string> = {
   race: 'Pekan event',
 }
 
+const daysAgo = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+const SYMPTOMS: { value: Symptom; label: string }[] = [
+  { value: 'sehat', label: 'Sehat' },
+  { value: 'lemas', label: 'Lemas' },
+  { value: 'demam', label: 'Demam' },
+  { value: 'sakit', label: 'Sakit' },
+]
 const dayNumber = (iso: string) => Number(iso.slice(8))
 const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]
 const dateLabel = (iso: string) => `${dayNumber(iso)} ${monthOf(iso)} ${iso.slice(0, 4)}`
@@ -117,11 +127,13 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   let daily: Awaited<ReturnType<typeof loadPlanData>>['daily'] = []
   let activities: ActivityRow[] = []
   let aiKey = false
+  let checkins: CheckinDay[] = []
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
     if (session.ok) {
       ;({ connected, lastSync, daily, activities } = await loadPlanData(session, today))
       aiKey = await hasAiKey(session.supabase)
+      checkins = await listCheckins(session.supabase, session.user.id, daysAgo(today, 7))
     }
   }
 
@@ -139,7 +151,11 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         })
       : null
   const aiRecord = active?.ai_plan ?? null
-  const plan = rulePlan ? applyAiPlan(rulePlan, aiRecord) : null
+  // Fever or sickness in the last week restarts this week lower (nothing is made up later).
+  const symptomToday = checkins.find(c => c.day === today)?.status ?? null
+  const lastSick = checkins.find(c => c.status === 'demam' || c.status === 'sakit')
+  const sinceSick = lastSick ? -(daysUntil(lastSick.day, today) ?? 99) : null
+  const plan = rulePlan ? returnFromIllness(applyAiPlan(rulePlan, aiRecord), sinceSick, today) : null
   const week = plan?.weeks[0] ?? null
   const sessionAt = (i: number) => week?.sessions.find(s => s.day === i) ?? null
 
@@ -154,7 +170,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   const ready = readinessScore(daily, activities, today)
   const ranToday = (byDay.get(today) ?? []).length > 0
   const todaySession = sessionAt(todayIndex)
-  const advice = todaySession ? adjustSession(todaySession, ready, ranToday) : null
+  const advice = todaySession ? adjustSession(todaySession, ready, ranToday, symptomToday) : null
   const range =
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
@@ -324,6 +340,22 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           {selected === todayIndex && (
             <div className="mt-5 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
               <strong className="block">Kondisi hari ini</strong>
+              <form action={saveCheckinAction} className="mt-2">
+                <span className="mb-1 block text-ws-text-muted">Bagaimana badanmu hari ini?</span>
+                <span className="flex flex-wrap gap-2">
+                  {SYMPTOMS.map(item => (
+                    <button
+                      key={item.value}
+                      name="status"
+                      value={item.value}
+                      aria-pressed={symptomToday === item.value}
+                      className="rounded-full border border-ws-border bg-ws-surface px-3 py-1 text-[13px] font-semibold hover:border-ws-green aria-pressed:border-ws-green aria-pressed:bg-ws-success-background"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </span>
+              </form>
               {ready.score === null ? (
                 <span className="text-ws-text-muted">
                   {ready.reason === 'no-recent-data'
@@ -344,25 +376,26 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
                       </li>
                     ))}
                   </ul>
-                  {advice?.changed && todaySession && (
-                    <p className="mt-3 rounded-lg bg-ws-warning-background px-3 py-2">
-                      <strong>
-                        Disarankan hari ini:{' '}
-                        {advice.kind === 'rest'
-                          ? 'istirahat atau jalan santai'
-                          : `${KIND_LABEL[advice.kind]} · ${km(advice.km)}`}
-                      </strong>{' '}
-                      (rencana {KIND_LABEL[todaySession.kind]} · {km(todaySession.km)}). {advice.note}
-                    </p>
-                  )}
-                  {!advice?.changed && advice?.note && <p className="mt-3">{advice.note}</p>}
                   <small className="mt-2 block text-[12px] text-ws-text-muted">
-                    Perkiraan Ritme dari tidur, HRV, denyut istirahat, Body Battery, dan beban latihanmu dibanding
-                    rata-rata harimu sendiri. Ini bukan skor Training Readiness Garmin dan bukan penilaian medis.
+                    Perkiraan Ritme dari tidur, HRV, denyut istirahat, stres, Body Battery, dan beban latihanmu
+                    dibanding rata-rata harimu sendiri. Ini bukan skor Training Readiness Garmin dan bukan penilaian
+                    medis.
                     {ready.limited && ' Datanya masih sedikit, jadi angka ini kasar dan bisa berubah.'}
                   </small>
                 </>
               )}
+              {advice?.changed && todaySession && (
+                <p className="mt-3 rounded-lg bg-ws-warning-background px-3 py-2">
+                  <strong>
+                    Disarankan hari ini:{' '}
+                    {advice.kind === 'rest'
+                      ? 'istirahat atau jalan santai'
+                      : `${KIND_LABEL[advice.kind]} · ${km(advice.km)}`}
+                  </strong>{' '}
+                  (rencana {KIND_LABEL[todaySession.kind]} · {km(todaySession.km)}). {advice.note}
+                </p>
+              )}
+              {!advice?.changed && advice?.note && <p className="mt-3">{advice.note}</p>}
             </div>
           )}
         </Card>
