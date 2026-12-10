@@ -24,21 +24,21 @@ export default function SportsBand() {
     <section
       id="olahraga"
       aria-labelledby="olahraga-title"
-      className="relative overflow-hidden bg-[radial-gradient(120%_140%_at_10%_10%,#ffb35c_0%,#fc602f_45%,#f4466f_100%)] text-ink"
+      className="relative overflow-hidden bg-orange text-ink"
       onMouseEnter={() => setHolding(true)}
       onMouseLeave={() => setHolding(false)}
       onFocus={() => setHolding(true)}
       onBlur={() => setHolding(false)}
     >
-      <div className="mx-auto grid max-w-[1680px] gap-12 px-[clamp(22px,4.2vw,76px)] py-[clamp(80px,10vw,150px)] lg:grid-cols-2">
+      <div className="mx-auto grid max-w-[1680px] gap-12 px-[clamp(22px,4.2vw,76px)] py-[clamp(72px,8vw,120px)] lg:grid-cols-2">
         <div className="flex flex-col justify-between gap-10">
           <div>
-            <span className="inline-block rounded-full bg-white/35 px-3 py-1 text-[12px] font-medium backdrop-blur">
+            <span className="inline-block rounded-full bg-ink px-3 py-1 text-[12px] font-medium text-white">
               Untuk banyak cara bergerak
             </span>
             <h2
               id="olahraga-title"
-              className="mt-6 font-heading text-[clamp(40px,5vw,76px)] leading-[0.98] font-bold tracking-[-0.05em]"
+              className="mt-6 font-heading text-[clamp(34px,3.8vw,58px)] leading-[1] font-bold tracking-[-0.05em]"
             >
               Satu ritme,
               <br />
@@ -47,8 +47,7 @@ export default function SportsBand() {
           </div>
           <div key={active} className="max-w-[380px] animate-fade-swap" aria-live="polite">
             <p className="font-heading text-[18px] font-bold">{sportExamples[active].tagline}</p>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink/80">{sportExamples[active].bandCopy}</p>
-            <p className="mt-5 font-mono text-[11px] tracking-[1px] text-ink/70">{'//'}</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink/85">{sportExamples[active].bandCopy}</p>
           </div>
         </div>
 
@@ -59,7 +58,7 @@ export default function SportsBand() {
                 type="button"
                 aria-pressed={key === active}
                 onClick={() => setActive(key)}
-                className="group flex w-full items-center gap-4 text-left font-heading text-[clamp(48px,7.2vw,112px)] leading-[1.02] font-semibold tracking-[-0.05em] text-ink/25 transition-colors duration-500 aria-pressed:text-ink hover:text-ink/60"
+                className="group flex w-full items-center gap-4 text-left font-heading text-[clamp(42px,5.6vw,88px)] leading-[1.04] font-semibold tracking-[-0.05em] text-ink/30 transition-colors duration-500 aria-pressed:text-ink hover:text-ink/60"
               >
                 {sportExamples[key].name}
                 <span

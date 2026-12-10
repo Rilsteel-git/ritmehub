@@ -27,7 +27,7 @@ export default function SportScene({ sport, paused }: Props) {
         className="-mt-3 block w-full overflow-visible"
         viewBox="0 0 760 450"
         role="img"
-        aria-label={`Ilustrasi animasi ${scenes[sport].label}. Data contoh, bukan aktivitas nyata.`}
+        aria-label={`Ilustrasi animasi ${scenes[sport].label}.`}
       >
         <defs>
           <linearGradient id="rs-platform" x1="0" x2="0" y1="0" y2="1">
@@ -112,7 +112,6 @@ export default function SportScene({ sport, paused }: Props) {
         <strong className="animate-fade-swap font-heading text-2xl font-extrabold tracking-tight sm:text-[33px] sm:leading-tight">
           {example.value} <small className="text-xs">{example.unit}</small>
         </strong>
-        <span className="font-mono text-[7px] text-[#723c21] sm:text-[8px]">DATA CONTOH</span>
       </div>
     </div>
   )

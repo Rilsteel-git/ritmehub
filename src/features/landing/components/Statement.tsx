@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { statement } from '../content'
+import { pillars, statement } from '../content'
+import Reveal from './Reveal'
 
 const WORDS = statement.split(' ')
 
-/** A large sentence whose words darken as it scrolls through the viewport. */
+/** "Tentang Ritme": a sentence whose words darken while scrolling, followed by three supporting points. */
 export default function Statement() {
   const ref = useRef<HTMLParagraphElement>(null)
   const [progress, setProgress] = useState(1)
@@ -38,13 +39,15 @@ export default function Statement() {
 
   return (
     <section
-      aria-label="Tentang Ritme"
-      className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] py-[clamp(90px,11vw,170px)]"
+      aria-labelledby="tentang-title"
+      className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] py-[clamp(72px,8vw,120px)]"
     >
-      <span className="text-[13px] text-muted">Tentang Ritme</span>
+      <span id="tentang-title" className="font-mono text-[11px] tracking-[1px] text-muted">
+        TENTANG RITME
+      </span>
       <p
         ref={ref}
-        className="mt-6 max-w-[1250px] font-heading text-[clamp(32px,4.4vw,68px)] leading-[1.12] font-semibold tracking-[-0.045em]"
+        className="mt-5 max-w-[1150px] font-heading text-[clamp(28px,3.2vw,50px)] leading-[1.16] font-semibold tracking-[-0.04em]"
       >
         {WORDS.map((word, index) => (
           <span key={index} className={`transition-colors duration-300 ${index < lit ? 'text-ink' : 'text-ink/20'}`}>
@@ -52,6 +55,18 @@ export default function Statement() {
           </span>
         ))}
       </p>
+
+      <div className="mt-14 grid gap-8 border-t border-line pt-10 md:grid-cols-3">
+        {pillars.map((pillar, index) => (
+          <Reveal key={pillar.title} delay={index * 90} className="flex gap-4">
+            <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-orange" aria-hidden="true" />
+            <div>
+              <h3 className="font-heading text-[19px] font-bold tracking-[-0.02em]">{pillar.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-ink/75">{pillar.body}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
     </section>
   )
 }

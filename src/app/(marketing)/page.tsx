@@ -4,7 +4,7 @@ import Closing from '@/features/landing/components/Closing'
 import Features from '@/features/landing/components/Features'
 import Hero from '@/features/landing/components/Hero'
 import HowItWorks from '@/features/landing/components/HowItWorks'
-import Marquee from '@/features/landing/components/Marquee'
+import Highlights from '@/features/landing/components/Highlights'
 import ProductPreview from '@/features/landing/components/ProductPreview'
 import SiteFooter from '@/features/landing/components/SiteFooter'
 import SiteNav from '@/features/landing/components/SiteNav'
@@ -14,7 +14,7 @@ import Statement from '@/features/landing/components/Statement'
 export const metadata: Metadata = {
   title: 'Ritme Assistant · Temukan ritme olahragamu',
   description:
-    'Asisten olahraga pribadi untuk memahami aktivitas, pemulihan, dan progres dari data Garmin. Jelajahi preview dengan data contoh.',
+    'Asisten olahraga pribadi untuk memahami aktivitas, pemulihan, dan progres dari data Garmin. Jelajahi preview-nya sebelum masuk.',
 }
 
 export default function LandingPage() {
@@ -30,7 +30,7 @@ export default function LandingPage() {
       <SiteNav />
       <main id="main">
         <Hero />
-        <Marquee />
+        <Highlights />
         <Features />
         <SportsBand />
         <Statement />

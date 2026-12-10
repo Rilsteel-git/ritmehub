@@ -20,9 +20,7 @@ export default function SiteFooter() {
         <a href={loginHref(workspaceScreens.garminSettings)} className="hover:underline hover:underline-offset-4">
           Koneksi Garmin
         </a>
-        <span className="basis-full font-mono text-[9px] text-muted sm:basis-auto">
-          © 2026 Ritme Assistant · Prototype
-        </span>
+        <span className="basis-full font-mono text-[9px] text-muted sm:basis-auto">© 2026 Ritme Assistant</span>
       </div>
     </footer>
   )

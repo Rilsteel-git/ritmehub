@@ -54,7 +54,7 @@ export default function Hero() {
 
       <h1
         id="hero-title"
-        className="mt-10 font-heading text-[clamp(64px,13.2vw,250px)] leading-[0.8] font-extrabold tracking-[-0.075em] sm:mt-16"
+        className="mt-8 font-heading text-[clamp(52px,9.2vw,168px)] leading-[0.84] font-extrabold tracking-[-0.075em] sm:mt-16"
       >
         <span className="block overflow-hidden pb-[0.06em]">
           <span className="inline-block animate-rise [animation-delay:120ms]">Temukan</span>{' '}
@@ -73,7 +73,7 @@ export default function Hero() {
           <div className="max-w-[440px]">
             <h2
               key={sport}
-              className="animate-fade-swap font-heading text-[clamp(30px,3.1vw,44px)] leading-[1.08] font-bold tracking-[-0.04em]"
+              className="animate-fade-swap font-heading text-[clamp(26px,2.4vw,36px)] leading-[1.1] font-bold tracking-[-0.04em]"
             >
               Pahami tubuhmu.
               <br />
@@ -95,8 +95,20 @@ export default function Hero() {
               />
             </a>
             <p className="mt-7 flex items-center gap-3 border-t border-line pt-5 text-[12px] text-muted">
-              <span className="rounded border border-muted/60 px-1.5 py-0.5 font-mono text-[10px]">PROTOTIPE</span>
-              Integrasi Garmin dan AI belum aktif.
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="size-5 text-orange"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="6" y="6" width="12" height="12" rx="3.5" />
+                <path d="M9 6V3h6v3M9 18v3h6v-3M12 9.5V12l1.5 1.5" />
+              </svg>
+              Dirancang untuk data dari jam Garmin-mu.
             </p>
           </div>
         </div>
