@@ -116,7 +116,7 @@ export default function Hero() {
         <div className="order-1 min-w-0 animate-rise [animation-delay:200ms] lg:order-2">
           <div className="relative z-10 flex items-center justify-between gap-5 px-3">
             <span key={sport} className="animate-fade-swap font-mono text-[10px] font-medium tracking-[0.8px]">
-              {example.name.toUpperCase()} / CONTOH AKTIVITAS
+              {example.name.toUpperCase()} / AKTIVITAS
             </span>
             <button
               type="button"
