@@ -5,6 +5,7 @@ import { COACH_PROMPTS, conversation, MAX_MESSAGE } from '@/features/workspace/d
 import { routes } from '@/features/workspace/nav'
 import { askCoach, clearCoach } from '@/features/workspace/server/actions'
 import { readDemoState } from '@/features/workspace/server/demo-store'
+import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 
 export const metadata: Metadata = { title: 'Coach pribadi' }
@@ -14,7 +15,8 @@ const who = 'mb-3 block font-mono text-[10px] font-semibold tracking-[1px]'
 
 export default async function CoachPage() {
   await requireWorkspace(routes.coach)
-  const state = await readDemoState()
+  const [stored, { profile }] = await Promise.all([readDemoState(), readTargets()])
+  const state = { ...stored, profile }
   const messages = conversation(state)
 
   return (

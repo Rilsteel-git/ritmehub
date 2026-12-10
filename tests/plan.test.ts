@@ -1,7 +1,7 @@
 // Unit tests for the plan page helpers. Run: npm test (node --test, native TypeScript).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { daysUntil, localDay, todayIso, weekDates, weekPattern } from '../src/features/workspace/plan.ts'
+import { daysUntil, isRecent, localDay, todayIso, weekDates, weekPattern } from '../src/features/workspace/plan.ts'
 
 test('weekPattern spreads training days and ends the week with the long run', () => {
   assert.deepEqual(weekPattern('3'), ['easy', null, null, 'easy', null, null, 'long'])
@@ -42,4 +42,11 @@ test('daysUntil counts days to the event and rejects bad dates', () => {
   assert.equal(daysUntil('2026-12-01', '2026-12-10'), -9)
   assert.equal(daysUntil('', '2026-12-10'), null)
   assert.equal(daysUntil('2026-02-31', '2026-12-10'), null)
+})
+
+test('isRecent tells fresh syncs from stale or invalid ones', () => {
+  const now = new Date('2026-12-10T12:00:00Z')
+  assert.equal(isRecent('2026-12-10T05:00:00Z', 36, now), true)
+  assert.equal(isRecent('2026-12-08T05:00:00Z', 36, now), false)
+  assert.equal(isRecent('bukan waktu', 36, now), false)
 })

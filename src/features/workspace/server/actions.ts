@@ -8,10 +8,11 @@ import { deleteGarminKey, readGarminKey, saveGarminKey } from '@/features/garmin
 import { GarminKeyRejected, verifyApiKey } from '@/features/garmin/personal-api'
 import { syncAll } from '@/features/garmin/sync'
 import { isSupabaseConfigured } from '@/lib/env/public'
-import { addQuestion, applyTargets, AVAILABLE_DAYS, FINISH_PATTERN, GOALS } from '../demo'
+import { addQuestion, AVAILABLE_DAYS, FINISH_PATTERN, GOALS } from '../demo'
 import { validDay } from '../history'
 import { routes } from '../nav'
 import { readDemoState, writeDemoState } from './demo-store'
+import { saveGoal } from './goals-store'
 import { requireWorkspace } from './guard'
 
 export type FormResult = { ok: boolean; message: string } | null
@@ -36,8 +37,14 @@ export async function saveTargets(_: FormResult, form: FormData): Promise<FormRe
     return { ok: false, message: 'Gunakan format jam:menit:detik, misalnya 02:15:00.' }
   if (input.available && !AVAILABLE_DAYS.map(String).includes(input.available))
     return { ok: false, message: 'Pilih jumlah hari latihan dari daftar.' }
-  const state = await readDemoState()
-  await writeDemoState({ ...state, profile: applyTargets(state.profile, input) })
+  const session = await ownerSession()
+  if (!session.ok) return { ok: false, message: session.error.message }
+  try {
+    await saveGoal(session.supabase, session.user.id, input)
+  } catch (error) {
+    console.error('Target save failed:', error instanceof Error ? error.message : 'Unknown error')
+    return { ok: false, message: 'Target belum bisa disimpan. Coba lagi.' }
+  }
   revalidatePath('/workspace', 'layout')
   // Back to the schedule, which confirms with a toast.
   redirect(`${routes.plan}?saved=1`)
@@ -64,7 +71,8 @@ export async function clearCoach() {
   revalidatePath('/workspace/coach')
 }
 
-export type SyncResult = { ok: boolean; message: string } | null
+/** `at` tells two identical results apart, so a repeated sync shows its toast again. */
+export type SyncResult = { ok: boolean; message: string; at?: number } | null
 
 /**
  * Connects Garmin with a key the owner pastes in Settings. Garmin must accept the key first; only then is it stored
@@ -136,13 +144,24 @@ export async function syncGarmin(): Promise<SyncResult> {
   const key = await readGarminKey(session.supabase)
   if (!key) return { ok: false, message: 'Key Garmin belum tersimpan. Tempel key di Pengaturan.' }
   const result = await syncAll(session.supabase, session.user.id, key)
-  if (result.keyRejected) return { ok: false, message: 'Key Garmin ditolak atau kedaluwarsa. Ganti key di Pengaturan.' }
-  if (!result.ok) return { ok: false, message: 'Sinkronisasi gagal. Periksa koneksi Garmin.' }
+  if (result.keyRejected)
+    return {
+      ok: false,
+      message: 'Key Garmin ditolak atau kedaluwarsa. Ganti key di Pengaturan, rencana memakai data terakhir.',
+      at: Date.now(),
+    }
+  if (!result.ok)
+    return {
+      ok: false,
+      message:
+        'Sinkronisasi gagal. Rencana tetap memakai data terakhir; coba lagi sebentar lagi atau periksa key Garmin di Pengaturan.',
+      at: Date.now(),
+    }
   revalidatePath('/workspace', 'layout')
   const parts = [
     result.activities === null ? 'aktivitas gagal' : `${result.activities} aktivitas`,
     result.days === null ? 'data harian gagal' : `${result.days} hari data harian`,
   ]
   const suffix = result.partial || result.activities === null || result.days === null ? ' (sebagian)' : ''
-  return { ok: true, message: `Tersinkron: ${parts.join(', ')}${suffix}.` }
+  return { ok: true, message: `Tersinkron: ${parts.join(', ')}${suffix}.`, at: Date.now() }
 }

@@ -3,14 +3,14 @@ import PlanTabs from '@/features/workspace/components/PlanTabs'
 import TargetForm from '@/features/workspace/components/TargetForm'
 import { Card, Eyebrow, Note, PageIntro } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
-import { readDemoState } from '@/features/workspace/server/demo-store'
+import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 
 export const metadata: Metadata = { title: 'Target & event' }
 
 export default async function TargetsPage() {
   await requireWorkspace(routes.targets)
-  const { profile } = await readDemoState()
+  const { profile } = await readTargets()
   return (
     <>
       <PlanTabs active="targets" />

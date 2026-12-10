@@ -26,6 +26,9 @@ type GoalRow = {
   event_date: string | null
   sport: string | null
   created_at: string
+  target_finish_s: number | null
+  available_days: number | null
+  status: 'active' | 'archived'
 }
 
 type GarminConnectionRow = {
@@ -108,7 +111,10 @@ export type Database = {
       }
       goals: {
         Row: GoalRow
-        Insert: WithDefaults<GoalRow, 'id' | 'event_date' | 'sport' | 'created_at'>
+        Insert: WithDefaults<
+          GoalRow,
+          'id' | 'event_date' | 'sport' | 'created_at' | 'target_finish_s' | 'available_days' | 'status'
+        >
         Update: Partial<GoalRow>
         Relationships: []
       }
