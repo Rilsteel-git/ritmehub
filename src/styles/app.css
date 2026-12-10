@@ -1,0 +1,134 @@
+/* Tailwind entry for every page; imported once by the root layout. */
+@import 'tailwindcss';
+/* Workspace palette generated from design/tokens.json (npm run tokens). */
+@import './tokens.css';
+
+@theme {
+  --color-paper: #e8e9e6;
+  --color-paper-deep: #dfe1dc;
+  --color-ink: #121714;
+  --color-ink-soft: #313c32;
+  --color-muted: #545e56;
+  --color-line: #b9c0b7;
+  --color-snow: #fbfcf8;
+  --color-orange: #fc602f;
+  --color-orange-soft: #ff784d;
+  --color-forest: #263b2d;
+
+  --font-heading: var(--font-manrope), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-tilt: float-tilt 6s ease-in-out infinite;
+  --animate-flow: flow 14s linear infinite;
+  --animate-flow-fast: flow 3s linear infinite;
+  --animate-drift: drift 1.6s linear infinite;
+  --animate-rise: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade-swap: fade-swap 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-marquee: marquee 32s linear infinite;
+  --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-9px);
+    }
+  }
+  @keyframes float-tilt {
+    0%,
+    100% {
+      transform: translateY(0) rotate(4deg);
+    }
+    50% {
+      transform: translateY(-7px) rotate(2deg);
+    }
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -132;
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-40px);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.6em);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes fade-swap {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(1.6);
+      opacity: 0.5;
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 110px;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-orange);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Pause every CSS animation inside a scene whose motion toggle is off. */
+@utility motion-paused {
+  & *,
+  & {
+    animation-play-state: paused !important;
+  }
+}

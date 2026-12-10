@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace untuk aplikasi. Tanpa `.env.local`, keduanya berjalan dalam mode demo.
+Buka http://localhost:3000 untuk landing. Workspace (`/workspace`) hanya terbuka setelah login, jadi butuh Supabase di `.env.local` (lihat di bawah).
 
 ### Script
 
@@ -20,9 +20,9 @@ Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace unt
 | `npm run typecheck` | Generate route types lalu `tsc --noEmit` |
 | `npm run lint` / `lint:fix` | ESLint (flat config `eslint-config-next`) |
 | `npm run format` / `format:check` | Prettier untuk `src/` dan config |
-| `npm run check:legacy` | Uji logika & aset UI prototipe |
+| `npm test` | Unit test logika workspace (`tests/`, `node --test` dengan TypeScript native) |
+| `npm run tokens` / `tokens:check` | Generate / periksa `src/styles/tokens.css` (tema Tailwind) dari `design/tokens.json` |
 | `npm run check` | Semua pemeriksaan di atas; jalankan sebelum membuka PR |
-| `npm run tokens` | Generate `public/legacy/tokens.*` dari `design/tokens.json` |
 
 ## Alur branch
 
@@ -39,7 +39,7 @@ Buka http://localhost:3000 untuk landing dan http://localhost:3000/workspace unt
 3. Atur redirect URL Supabase ke `http://localhost:3000/auth/callback` (dan URL production nanti).
 4. Salin `.env.example` menjadi `.env.local`; isi URL Supabase, publishable key, dan UUID pengguna sebagai `RITME_OWNER_USER_ID`.
 5. Buat Garmin Personal API key dari Garmin Connect milikmu. Isi `GARMIN_PERSONAL_API_KEY` hanya di `.env.local` pada server, bukan di variabel `NEXT_PUBLIC_` atau browser.
-6. Masuk melalui `/login`, lalu buka `/activities` dan tekan **Sinkronkan Garmin**. Tombol sync di navbar workspace juga memakai endpoint server saat Supabase dikonfigurasi.
+6. Masuk melalui `/login`, tekan **Sinkronkan** di header workspace, lalu buka **Aktivitas Garmin** (`/workspace/activities`).
 
 Personal API Garmin ditujukan untuk data satu akun pribadi, bukan produk komersial multi-pengguna. Token akses dibuat server-side dari key dan tidak disimpan di browser. Untuk produk multi-pengguna, integrasi perlu beralih ke Garmin Connect Developer Program Business.
 
@@ -49,27 +49,27 @@ Personal API Garmin ditujukan untuk data satu akun pribadi, bukan produk komersi
 src/
   app/                    Routing saja: halaman tipis + Route Handlers
     (marketing)/          Landing "/"
-    (app)/                /workspace, /activities (perlu login pemilik)
+    (app)/workspace/      Workspace (perlu login pemilik): hari ini, run, history, plan, coach, activities, settings, profile
     (auth)/               /login, /auth/callback
-    api/                  /api/activities, /api/garmin/sync, /api/status, /api/auth/magic-link
+    api/                  /api/activities, /api/garmin/sync, /api/status, /api/auth/login, /api/auth/register
   features/               Logika per domain
-    activities/           query, format, komponen (ActivityTable, SyncButton)
+    activities/           query, format, ActivityTable
     auth/                 ownerSession, guard workspace
     garmin/               klien Personal API, mapper murni, layanan sync
-    legacy/               pemuat UI prototipe (LegacyPage)
+    workspace/            logika murni (split, filter tanggal, coach demo), komponen, Server Actions
   lib/                    Infrastruktur bersama (Supabase SSR)
   proxy.ts                Refresh sesi Supabase
-legacy/                   Template HTML prototipe (dibaca server, tidak dipublikasikan)
-public/legacy/            JS/CSS prototipe + token hasil generate (disajikan di /legacy/*)
+  styles/                 Entry Tailwind (app.css) + tokens.css hasil generate
 design/tokens.json        Sumber design token → `npm run tokens`
+tests/                    Unit test (node --test)
 docs/                     PRD, PM handoff, design system, catatan verifikasi
 supabase/migrations/      Skema + Row Level Security
-scripts/                  check prototipe & sinkronisasi token
+scripts/                  sync-tokens.ts
 ```
 
 Route group `(marketing)`, `(app)`, `(auth)` tidak mengubah URL. Kode di `features/*` yang mengakses secret atau database memakai `import 'server-only'`.
 
-Landing dan workspace lama disajikan melalui halaman Next.js agar seluruh fungsi prototipe tetap tersedia. Isi UI lama masih memakai HTML/CSS/JavaScript yang dimuat oleh komponen Next.js; migrasi ke komponen React native akan dilakukan bertahap. Halaman `/activities`, login, dan API baru sudah menggunakan TypeScript.
+Seluruh UI ditulis dalam TypeScript + Tailwind CSS. Workspace memakai Server Components; pilihan tampilan (sesi, split, filter tanggal) disimpan di URL (`searchParams`), sedangkan target, penanda rencana, dan chat demo disimpan lewat Server Actions di cookie httpOnly. Komponen client hanya dipakai bila perlu interaksi browser (navigasi aktif, sinkronisasi, validasi filter). Tautan lama seperti `/workspace#settings` dan `/app.html` diarahkan ke route barunya.
 
 ## Kontrak API
 

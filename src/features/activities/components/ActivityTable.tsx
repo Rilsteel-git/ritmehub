@@ -1,4 +1,5 @@
 import type { Activity } from '@/types/database'
+import { table } from '@/features/workspace/components/ui'
 import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '../format'
 
 export type ActivityTableRow = Pick<
@@ -8,27 +9,26 @@ export type ActivityTableRow = Pick<
 
 export default function ActivityTable({ activities }: { activities: ActivityTableRow[] }) {
   return (
-    <div style={{ overflowX: 'auto', marginTop: 30 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+    <div className={`${table.wrap} !mt-0`}>
+      <table className={table.table}>
         <thead>
           <tr>
-            <th>Aktivitas</th>
-            <th>Olahraga</th>
-            <th>Waktu</th>
-            <th>Jarak</th>
-            <th>Durasi</th>
-            <th>HR</th>
+            {['Aktivitas', 'Olahraga', 'Waktu', 'Jarak', 'Durasi', 'HR'].map(head => (
+              <th key={head} scope="col" className={table.th}>
+                {head}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {activities.map(item => (
             <tr key={item.garmin_activity_id}>
-              <td>{item.name}</td>
-              <td>{item.sport || '—'}</td>
-              <td>{formatStartedAt(item.started_at)}</td>
-              <td>{formatDistance(item.distance_m)}</td>
-              <td>{formatDuration(item.duration_s)}</td>
-              <td>{formatHeartRate(item.avg_hr)}</td>
+              <td className={`${table.td} font-semibold`}>{item.name}</td>
+              <td className={table.td}>{item.sport || '—'}</td>
+              <td className={table.td}>{formatStartedAt(item.started_at)}</td>
+              <td className={table.td}>{formatDistance(item.distance_m)}</td>
+              <td className={table.td}>{formatDuration(item.duration_s)}</td>
+              <td className={table.td}>{formatHeartRate(item.avg_hr)}</td>
             </tr>
           ))}
         </tbody>
