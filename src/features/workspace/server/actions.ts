@@ -2,11 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { ownerSession } from '@/features/auth/owner-session'
-import { syncRecentActivities } from '@/features/garmin/sync'
+import { isGarminConnected } from '@/features/garmin/connection'
+import { verifyApiKey } from '@/features/garmin/personal-api'
+import { syncAll } from '@/features/garmin/sync'
 import { isSupabaseConfigured } from '@/lib/env/public'
 import { getGarminApiKey } from '@/lib/env/server'
 import { addQuestion, applyTargets, AVAILABLE_DAYS, FINISH_PATTERN, GOALS } from '../demo'
 import { validDay } from '../history'
+import { routes } from '../nav'
 import { readDemoState, writeDemoState } from './demo-store'
 import { requireWorkspace } from './guard'
 
@@ -61,6 +64,43 @@ export async function clearCoach() {
 
 export type SyncResult = { ok: boolean; message: string } | null
 
+/** Checks the server's Garmin key against Garmin and, if Garmin accepts it, records the connection. */
+export async function connectGarmin(): Promise<SyncResult> {
+  await requireWorkspace(routes.settings)
+  if (!isSupabaseConfigured()) return { ok: false, message: 'Mode demo. Garmin belum bisa dihubungkan.' }
+  const session = await ownerSession()
+  if (!session.ok) return { ok: false, message: session.error.message }
+  const key = getGarminApiKey()
+  if (!key) return { ok: false, message: 'Key Garmin belum dipasang di server. Ikuti langkah di bawah.' }
+  try {
+    await verifyApiKey(key)
+  } catch (error) {
+    console.error('Garmin connect failed:', error instanceof Error ? error.message : 'Unknown error')
+    return { ok: false, message: 'Garmin menolak key. Periksa masa berlaku dan isi key, lalu coba lagi.' }
+  }
+  const { error } = await session.supabase.from('garmin_connections').upsert({ user_id: session.user.id })
+  if (error) {
+    console.error('Garmin connection save failed:', error.message)
+    return { ok: false, message: 'Key valid, tapi status koneksi gagal disimpan. Coba lagi.' }
+  }
+  revalidatePath('/workspace', 'layout')
+  return { ok: true, message: 'Garmin terhubung.' }
+}
+
+/** Forgets the connection. The key stays in the server environment; remove it there to revoke access fully. */
+export async function disconnectGarmin(): Promise<SyncResult> {
+  await requireWorkspace(routes.settings)
+  const session = await ownerSession()
+  if (!session.ok) return { ok: false, message: session.error.message }
+  const { error } = await session.supabase.from('garmin_connections').delete().eq('user_id', session.user.id)
+  if (error) {
+    console.error('Garmin disconnect failed:', error.message)
+    return { ok: false, message: 'Koneksi belum bisa diputus. Coba lagi.' }
+  }
+  revalidatePath('/workspace', 'layout')
+  return { ok: true, message: 'Koneksi Garmin diputus.' }
+}
+
 /** Manual Garmin sync from the header. Never returns secrets; errors are generic. */
 export async function syncGarmin(): Promise<SyncResult> {
   await requireWorkspace('/workspace')
@@ -68,13 +108,15 @@ export async function syncGarmin(): Promise<SyncResult> {
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
   const key = getGarminApiKey()
-  if (!key) return { ok: false, message: 'Garmin belum terhubung. Atur koneksi di Pengaturan.' }
-  try {
-    const result = await syncRecentActivities(session.supabase, session.user.id, key)
-    revalidatePath('/workspace', 'layout')
-    return { ok: true, message: `${result.synced ?? 0} aktivitas tersinkron.` }
-  } catch (error) {
-    console.error('Garmin sync failed:', error instanceof Error ? error.message : 'Unknown error')
-    return { ok: false, message: 'Sinkronisasi gagal. Periksa koneksi Garmin.' }
-  }
+  if (!key || !(await isGarminConnected(session.supabase, session.user.id)))
+    return { ok: false, message: 'Garmin belum terhubung. Hubungkan di Pengaturan.' }
+  const result = await syncAll(session.supabase, session.user.id, key)
+  if (!result.ok) return { ok: false, message: 'Sinkronisasi gagal. Periksa koneksi Garmin.' }
+  revalidatePath('/workspace', 'layout')
+  const parts = [
+    result.activities === null ? 'aktivitas gagal' : `${result.activities} aktivitas`,
+    result.days === null ? 'data harian gagal' : `${result.days} hari data harian`,
+  ]
+  const suffix = result.partial || result.activities === null || result.days === null ? ' (sebagian)' : ''
+  return { ok: true, message: `Tersinkron: ${parts.join(', ')}${suffix}.` }
 }

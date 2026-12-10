@@ -1,6 +1,8 @@
 import 'server-only'
 import type { SupabaseServerClient } from '@/lib/supabase/server'
+import { fetchDailySources } from './daily-api'
 import { mapActivity, type ActivityRowInput } from './map-activity'
+import { mapDaily } from './map-daily'
 import { fetchRecentActivities } from './personal-api'
 
 /** Fetches the latest Garmin activities and upserts them for the given user. */
@@ -12,4 +14,38 @@ export async function syncRecentActivities(supabase: SupabaseServerClient, userI
     if (error) throw new Error('Database upsert failed')
   }
   return { synced: rows.length, fetched: fetched.length, source: 'garmin_personal' as const }
+}
+
+/** Fetches sleep, steps, heart rate, stress and HRV for the last days and upserts one row per day. */
+export async function syncDailyWellness(supabase: SupabaseServerClient, userId: string, apiKey: string) {
+  const { sources, failed } = await fetchDailySources(apiKey)
+  const rows = mapDaily(userId, sources)
+  if (rows.length) {
+    const { error } = await supabase.from('garmin_daily').upsert(
+      rows.map(row => ({ ...row, synced_at: new Date().toISOString() })),
+      { onConflict: 'user_id,day' },
+    )
+    if (error) throw new Error('Database upsert failed')
+  }
+  return { days: rows.length, failed }
+}
+
+/** Activities and daily wellness together. Each part reports on its own, so one failing does not hide the other. */
+export async function syncAll(supabase: SupabaseServerClient, userId: string, apiKey: string) {
+  const [activities, daily] = await Promise.allSettled([
+    syncRecentActivities(supabase, userId, apiKey),
+    syncDailyWellness(supabase, userId, apiKey),
+  ])
+  for (const result of [activities, daily])
+    if (result.status === 'rejected')
+      console.error(
+        'Garmin sync part failed:',
+        result.reason instanceof Error ? result.reason.message : 'Unknown error',
+      )
+  return {
+    activities: activities.status === 'fulfilled' ? activities.value.synced : null,
+    days: daily.status === 'fulfilled' ? daily.value.days : null,
+    partial: daily.status === 'fulfilled' && daily.value.failed.length > 0,
+    ok: activities.status === 'fulfilled' || daily.status === 'fulfilled',
+  }
 }

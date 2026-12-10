@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { garminState } from '@/features/garmin/state'
 import SplitChart from '@/features/workspace/components/SplitChart'
 import {
   Card,
   CardHead,
+  EmptyState,
   Eyebrow,
   MetricCard,
   metricsGrid,
@@ -28,6 +30,26 @@ const chip =
 
 export default async function RunPage({ searchParams }: PageProps<'/workspace/run'>) {
   await requireWorkspace(routes.run)
+  if ((await garminState()).connected) {
+    return (
+      <>
+        <PageIntro
+          eyebrow="ANALISIS LARI"
+          title="Setiap kilometer punya cerita."
+          description="Pace dan HR per kilometer dari sesi lari yang tersinkron dari Garmin."
+        />
+        <Card>
+          <EmptyState title="Belum ada sesi lari dari Garmin.">
+            Analisis per kilometer muncul setelah ada aktivitas lari di akun Garmin-mu dan detailnya tersinkron. Contoh
+            bawaan tidak ditampilkan lagi supaya tidak tertukar dengan datamu.
+          </EmptyState>
+          <Link href={routes.activities} className={`text-[14px] ${textLink}`}>
+            Lihat aktivitas Garmin
+          </Link>
+        </Card>
+      </>
+    )
+  }
   const query = parseRunQuery(await searchParams)
   const run = findRun(query.session)
   const totals = runTotals(run)
