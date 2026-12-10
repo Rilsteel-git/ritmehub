@@ -38,10 +38,10 @@ Buka http://localhost:3000 untuk landing. Workspace (`/workspace`) hanya terbuka
 2. Buat/invite satu pengguna di Supabase Auth. Magic link tidak membuat pengguna baru secara otomatis.
 3. Atur redirect URL Supabase ke `http://localhost:3000/auth/callback` (dan URL production nanti).
 4. Salin `.env.example` menjadi `.env.local`; isi URL Supabase, publishable key, dan UUID pengguna sebagai `RITME_OWNER_USER_ID`.
-5. Buat Garmin Personal API key dari Garmin Connect milikmu. Isi `GARMIN_PERSONAL_API_KEY` hanya di `.env.local` pada server, bukan di variabel `NEXT_PUBLIC_` atau browser.
+5. Buat Garmin Personal API key dari Garmin Connect milikmu. Tempel key itu di **Pengaturan → Hubungkan Garmin** setelah login; key disimpan terenkripsi di Supabase Vault (migrasi `0005`), tidak ada variabel lingkungan Garmin.
 6. Masuk melalui `/login`, tekan **Sinkronkan** di header workspace, lalu buka **Aktivitas Garmin** (`/workspace/activities`).
 
-Personal API Garmin ditujukan untuk data satu akun pribadi, bukan produk komersial multi-pengguna. Token akses dibuat server-side dari key dan tidak disimpan di browser. Untuk produk multi-pengguna, integrasi perlu beralih ke Garmin Connect Developer Program Business.
+Personal API Garmin ditujukan untuk data satu akun pribadi, bukan produk komersial multi-pengguna. Token akses dibuat server-side dari key terenkripsi dan tidak disimpan di browser. Untuk produk multi-pengguna, integrasi perlu beralih ke Garmin Connect Developer Program Business.
 
 ## Struktur
 
@@ -81,7 +81,7 @@ Semua route `/api/*` mengembalikan error dengan bentuk yang sama (`src/lib/http.
 
 Kode: `invalid_request` (400), `unauthenticated` (401), `forbidden` (403), `internal` (500), `upstream_failed` (502), `not_configured` (503). Pesan ditujukan ke pengguna dan tidak pernah memuat secret atau detail upstream.
 
-Konfigurasi dibaca hanya lewat `src/lib/env/public.ts` (nilai publik Supabase) dan `src/lib/env/server.ts` (owner UUID, Garmin key; `server-only`). Tipe tabel Supabase ada di `src/types/database.ts`; perbarui bersama migrasi.
+Konfigurasi dibaca hanya lewat `src/lib/env/public.ts` (nilai publik Supabase) dan `src/lib/env/server.ts` (owner UUID; `server-only`). Tipe tabel Supabase ada di `src/types/database.ts`; perbarui bersama migrasi.
 
 ## Batas saat ini
 

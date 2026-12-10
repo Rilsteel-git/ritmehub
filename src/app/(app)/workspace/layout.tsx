@@ -11,7 +11,6 @@ import SyncControl from '@/features/workspace/components/SyncControl'
 import { Badge, Icon } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { isSupabaseConfigured } from '@/lib/env/public'
-import { getGarminApiKey } from '@/lib/env/server'
 
 export const metadata: Metadata = {
   title: { template: '%s · Ritme', default: 'Ritme' },
@@ -28,7 +27,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   // Connected once the owner pressed Hubungkan and Garmin accepted the key; a key alone is not enough.
   let garminConnected = false
   let lastSync: string | null = null
-  if (isSupabaseConfigured() && getGarminApiKey() !== null) {
+  if (isSupabaseConfigured()) {
     const session = await ownerSession()
     garminConnected = session.ok && (await isGarminConnected(session.supabase, session.user.id))
     if (session.ok && garminConnected) lastSync = await lastSyncedAt(session.supabase, session.user.id)

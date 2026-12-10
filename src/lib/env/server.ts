@@ -13,7 +13,3 @@ export function getOwnerUserId(): string | null {
   if (!UUID.test(value)) throw new Error('RITME_OWNER_USER_ID must be a Supabase user UUID')
   return value
 }
-
-export function getGarminApiKey(): string | null {
-  return process.env.GARMIN_PERSONAL_API_KEY?.trim() || null
-}

@@ -3,7 +3,7 @@ import type { SupabaseServerClient } from '@/lib/supabase/server'
 import { fetchDailySources } from './daily-api'
 import { mapActivity, type ActivityRowInput } from './map-activity'
 import { mapDaily } from './map-daily'
-import { fetchRecentActivities } from './personal-api'
+import { fetchRecentActivities, GarminKeyRejected } from './personal-api'
 
 /** Fetches the latest Garmin activities and upserts them for the given user. */
 export async function syncRecentActivities(supabase: SupabaseServerClient, userId: string, apiKey: string) {
@@ -45,6 +45,7 @@ export async function syncAll(supabase: SupabaseServerClient, userId: string, ap
   return {
     activities: activities.status === 'fulfilled' ? activities.value.synced : null,
     days: daily.status === 'fulfilled' ? daily.value.days : null,
+    keyRejected: [activities, daily].some(r => r.status === 'rejected' && r.reason instanceof GarminKeyRejected),
     partial: daily.status === 'fulfilled' && daily.value.failed.length > 0,
     ok: activities.status === 'fulfilled' || daily.status === 'fulfilled',
   }

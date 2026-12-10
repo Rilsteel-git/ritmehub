@@ -114,7 +114,11 @@ export type Database = {
       }
     }
     Views: { [_ in never]: never }
-    Functions: { [_ in never]: never }
+    Functions: {
+      garmin_save_key: { Args: { api_key: string }; Returns: undefined }
+      garmin_get_key: { Args: Record<PropertyKey, never>; Returns: string | null }
+      garmin_delete_key: { Args: Record<PropertyKey, never>; Returns: undefined }
+    }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }
   }
