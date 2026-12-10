@@ -63,11 +63,11 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
             <br />
             Lebih terarah langkahmu.
           </p>
-          <small className="mt-3 block text-[12px] leading-relaxed text-[#a6bfba]">
-            {garminConnected
-              ? 'Angka di Hari ini, Riwayat, dan Aktivitas berasal dari Garmin-mu. Rencana dan Coach masih contoh.'
-              : 'Mode eksplorasi. Metrik memakai data contoh sampai Garmin terhubung.'}
-          </small>
+          {!garminConnected && (
+            <small className="mt-3 block text-[12px] leading-relaxed text-[#a6bfba]">
+              Mode eksplorasi. Metrik memakai data contoh sampai Garmin terhubung.
+            </small>
+          )}
         </div>
       </aside>
 
@@ -75,9 +75,11 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         <header className="flex h-16 items-center justify-between gap-3 border-b border-ws-border bg-white/86 px-[18px] md:h-[76px] md:px-6 lg:h-[84px] lg:px-10">
           <Breadcrumb />
           <div className="hidden items-center gap-3 md:flex">
-            <span className="hidden xl:block">
-              <Badge>{garminConnected ? 'DATA GARMIN' : 'DATA DEMO'}</Badge>
-            </span>
+            {!garminConnected && (
+              <span className="hidden xl:block">
+                <Badge>DATA DEMO</Badge>
+              </span>
+            )}
             <SyncControl connected={garminConnected} lastSync={lastSync} />
             <Link
               href={routes.settings}

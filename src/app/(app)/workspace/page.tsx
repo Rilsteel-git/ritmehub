@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { listActivities } from '@/features/activities/queries'
+import { weekStart } from '@/features/activities/week'
 import { garminState, listDaily } from '@/features/garmin/state'
 import LiveDashboard from '@/features/workspace/components/LiveDashboard'
 import { ReadinessDial, RouteArt } from '@/features/workspace/components/art'
@@ -41,14 +42,21 @@ export default async function DashboardPage() {
   await requireWorkspace(routes.dashboard)
   const garmin = await garminState()
   if (garmin.connected) {
-    const [daily, activities] = await Promise.all([
+    const monday = weekStart(new Date())
+    const [daily, recent, thisWeek] = await Promise.all([
       listDaily(garmin.supabase, garmin.userId),
       listActivities(garmin.supabase, garmin.userId, 3),
+      garmin.supabase
+        .from('activities')
+        .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,avg_hr')
+        .eq('user_id', garmin.userId)
+        .gte('started_at', `${monday}T00:00:00+07:00`)
+        .order('started_at', { ascending: false }),
     ])
     return (
       <>
         <LegacyHashRedirect />
-        <LiveDashboard daily={daily} activities={activities.data ?? []} />
+        <LiveDashboard daily={daily} recent={recent.data ?? []} thisWeek={thisWeek.data ?? []} />
       </>
     )
   }

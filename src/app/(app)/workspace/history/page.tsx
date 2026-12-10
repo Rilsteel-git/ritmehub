@@ -49,7 +49,7 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
       <Card>
         <CardHead
           title="Progres dalam rentang pilihanmu."
-          aside={real ? <Pill>Data Garmin</Pill> : <Pill>Data contoh · Desember 2026</Pill>}
+          aside={real ? undefined : <Pill>Data contoh · Desember 2026</Pill>}
         />
         {/* Keyed so the inputs reset to the applied filter after each navigation. */}
         <HistoryFilter key={JSON.stringify(query)} query={query} />
