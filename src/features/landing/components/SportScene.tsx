@@ -25,7 +25,7 @@ export default function SportScene({ sport, paused }: Props) {
       <svg
         ref={svgRef}
         className="-mt-3 block w-full overflow-visible"
-        viewBox="0 0 760 450"
+        viewBox="0 0 760 405"
         role="img"
         aria-label={`Ilustrasi animasi ${scenes[sport].label}.`}
       >

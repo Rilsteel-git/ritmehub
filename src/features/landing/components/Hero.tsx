@@ -15,15 +15,15 @@ export default function Hero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] pt-28 pb-14 sm:pt-32 sm:pb-20"
+      className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] pt-28 pb-12 sm:pt-28 sm:pb-16"
     >
-      <div className="grid items-start gap-6 md:grid-cols-[1fr_1.4fr_auto] md:gap-10">
+      <div className="grid items-start gap-6 md:grid-cols-[1fr_auto_1fr] md:gap-10">
         <p className="animate-rise font-mono text-[11px] leading-relaxed font-medium tracking-[0.5px]">
           BERAGAM OLAHRAGA.
           <br />
           SATU RITME.
         </p>
-        <p className="hidden animate-rise text-[14px] leading-relaxed [animation-delay:80ms] md:block">
+        <p className="hidden animate-rise text-center text-[14px] leading-relaxed [animation-delay:80ms] md:block">
           Aktivitas, pemulihan, dan tujuanmu.
           <br />
           Lebih mudah dipahami, dalam satu tempat.
@@ -31,7 +31,7 @@ export default function Hero() {
         <div
           role="group"
           aria-label="Pilih contoh olahraga"
-          className="flex animate-rise flex-wrap gap-x-5 gap-y-2 [animation-delay:160ms]"
+          className="flex animate-rise flex-wrap gap-x-5 gap-y-2 [animation-delay:160ms] md:justify-self-end"
         >
           {SPORTS.map(key => (
             <button
@@ -57,7 +57,7 @@ export default function Hero() {
 
       <h1
         id="hero-title"
-        className="mt-8 font-heading text-[clamp(52px,9.2vw,168px)] leading-[0.84] font-extrabold tracking-[-0.075em] sm:mt-16"
+        className="mt-8 font-heading text-[clamp(52px,9.2vw,168px)] leading-[0.84] font-extrabold tracking-[-0.075em] sm:mt-12"
       >
         <span className="block overflow-hidden pb-[0.06em]">
           <span className="inline-block animate-rise [animation-delay:120ms]">Temukan</span>{' '}
@@ -65,7 +65,7 @@ export default function Hero() {
         </span>
       </h1>
 
-      <div className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] lg:gap-6">
+      <div className="mt-4 grid items-center gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] lg:gap-6">
         <div className="order-2 flex animate-rise gap-6 [animation-delay:360ms] lg:order-1">
           <span
             aria-hidden="true"
