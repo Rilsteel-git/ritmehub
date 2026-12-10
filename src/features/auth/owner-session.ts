@@ -1,11 +1,9 @@
 import 'server-only'
 import type { User } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
 import { isSupabaseConfigured } from '@/lib/env/public'
 import { getOwnerUserId } from '@/lib/env/server'
 import type { ApiError } from '@/lib/http'
 import { createSupabaseServerClient, type SupabaseServerClient } from '@/lib/supabase/server'
-import { DEMO_COOKIE } from './cookies'
 import { loginHref } from './links'
 
 export type OwnerSession = { ok: true; supabase: SupabaseServerClient; user: User } | { ok: false; error: ApiError }
@@ -27,14 +25,12 @@ export async function ownerSession(): Promise<OwnerSession> {
   return { ok: true, supabase, user }
 }
 
-/** Who is signed in: a demo visitor (no Supabase), the owner, someone else, or nobody. */
-export type Viewer = 'demo' | 'owner' | 'other' | 'anonymous'
+/** Who is signed in: the owner (or any user when no owner is set), someone else, or nobody. */
+export type Viewer = 'owner' | 'other' | 'anonymous'
 
 export async function currentViewer(): Promise<Viewer> {
-  if (!isSupabaseConfigured()) {
-    const jar = await cookies()
-    return jar.get(DEMO_COOKIE)?.value === '1' ? 'demo' : 'anonymous'
-  }
+  // Without Supabase nobody can sign in, so the app stays closed.
+  if (!isSupabaseConfigured()) return 'anonymous'
   const supabase = await createSupabaseServerClient()
   const {
     data: { user },
@@ -46,8 +42,7 @@ export async function currentViewer(): Promise<Viewer> {
 
 /**
  * Page guard for signed-in screens. Returns where to redirect (the login page, remembering
- * `next`), or null when access is allowed. Nobody reaches the app without signing in,
- * including in demo mode.
+ * `next`), or null when access is allowed. Nobody reaches the app without signing in.
  */
 export async function appRedirect(next: string): Promise<string | null> {
   const viewer = await currentViewer()

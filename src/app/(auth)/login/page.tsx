@@ -1,29 +1,10 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
-import LoginForm from '@/features/auth/components/LoginForm'
-import { safeNext } from '@/features/auth/links'
-import { currentViewer } from '@/features/auth/owner-session'
-import { isSupabaseConfigured } from '@/lib/env/public'
+import { resolveAuthPage, type SearchParams } from '@/features/auth/auth-page'
+import AuthForm from '@/features/auth/components/AuthForm'
 
 export const metadata: Metadata = { title: 'Masuk · Ritme Assistant' }
 export const dynamic = 'force-dynamic'
 
-const ERRORS: Record<string, string> = {
-  access: 'Akun ini tidak memiliki akses ke ruang pribadi Ritme.',
-  auth: 'Tautan masuk tidak valid atau sudah kedaluwarsa. Minta tautan baru.',
-  code: 'Tautan masuk tidak lengkap. Minta tautan baru.',
-  config: 'Supabase belum dikonfigurasi.',
-}
-
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-export default async function LoginPage({ searchParams }: Props) {
-  const params = await searchParams
-  const next = safeNext(params.next)
-  const viewer = await currentViewer()
-  // Already signed in: go straight to where the user was heading.
-  if (viewer === 'owner' || viewer === 'demo') redirect(next)
-
-  const errorKey = typeof params.error === 'string' ? params.error : ''
-  return <LoginForm next={next} demoMode={!isSupabaseConfigured()} error={ERRORS[errorKey] ?? ''} />
+export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
+  return <AuthForm mode="login" {...await resolveAuthPage(searchParams)} />
 }

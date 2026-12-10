@@ -51,7 +51,7 @@ src/
     (marketing)/          Landing "/"
     (app)/                /workspace, /activities (perlu login pemilik)
     (auth)/               /login, /auth/callback
-    api/                  /api/activities, /api/garmin/sync, /api/status, /api/auth/magic-link
+    api/                  /api/activities, /api/garmin/sync, /api/status, /api/auth/login, /api/auth/register
   features/               Logika per domain
     activities/           query, format, komponen (ActivityTable, SyncButton)
     auth/                 ownerSession, guard workspace

@@ -23,6 +23,7 @@ export function safeNext(value: unknown): string {
   if (typeof value !== 'string' || value.length > 512) return APP_HOME
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return APP_HOME
   if (/[\u0000-\u001f\u007f\\]/.test(value)) return APP_HOME
-  if (value === '/login' || value.startsWith('/login?') || value.startsWith('/login#')) return APP_HOME
+  // Never bounce back to an auth page (avoids loops).
+  if (/^\/(login|register)(?:[?#/]|$)/.test(value)) return APP_HOME
   return value
 }
