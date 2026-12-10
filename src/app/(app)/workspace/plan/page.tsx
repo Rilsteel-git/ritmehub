@@ -2,13 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { formatDistance, formatDuration, formatStartedAt } from '@/features/activities/format'
 import { garminState } from '@/features/garmin/state'
+import Toast from '@/features/workspace/components/Toast'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
 import {
   buttonClass,
   Card,
   EmptyState,
   Eyebrow,
-  Note,
   Notice,
   PageIntro,
   Pill,
@@ -56,7 +56,7 @@ type WeekActivity = {
 
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
   await requireWorkspace(routes.plan)
-  const { day } = await searchParams
+  const { day, saved } = await searchParams
   const { profile } = await readDemoState()
 
   const today = todayIso()
@@ -94,6 +94,9 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
 
   return (
     <>
+      <Toast show={saved === '1'} param="saved">
+        Target berhasil tersimpan
+      </Toast>
       <PlanTabs active="plan" />
       <PageIntro
         eyebrow="RENCANA MINGGUAN"
@@ -199,7 +202,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           <Link href={routes.targets} className={buttonClass('secondary', 'mt-5')}>
             Atur target event
           </Link>
-          <Note>Target tersimpan di browser ini.</Note>
         </Card>
       </div>
     </>

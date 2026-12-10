@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
 import { deleteGarminKey, readGarminKey, saveGarminKey } from '@/features/garmin/key-store'
@@ -38,7 +39,8 @@ export async function saveTargets(_: FormResult, form: FormData): Promise<FormRe
   const state = await readDemoState()
   await writeDemoState({ ...state, profile: applyTargets(state.profile, input) })
   revalidatePath('/workspace', 'layout')
-  return { ok: true, message: 'Target tersimpan di browser ini.' }
+  // Back to the schedule, which confirms with a toast.
+  redirect(`${routes.plan}?saved=1`)
 }
 
 export async function togglePlanned() {
