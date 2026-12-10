@@ -13,7 +13,10 @@ export default function Hero() {
   const example = sportExamples[sport]
 
   return (
-    <section aria-labelledby="hero-title" className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] pt-28 sm:pt-32">
+    <section
+      aria-labelledby="hero-title"
+      className="mx-auto max-w-[1680px] px-[clamp(22px,4.2vw,76px)] pt-28 pb-14 sm:pt-32 sm:pb-20"
+    >
       <div className="grid items-start gap-6 md:grid-cols-[1fr_1.4fr_auto] md:gap-10">
         <p className="animate-rise font-mono text-[11px] leading-relaxed font-medium tracking-[0.5px]">
           BERAGAM OLAHRAGA.
@@ -136,8 +139,8 @@ export default function Hero() {
             </button>
           </div>
           <SportScene sport={sport} paused={paused} />
-          <div className="relative mx-3 -mt-4 flex justify-between gap-4 border-t border-line pt-3.5">
-            <span className="font-mono text-[9px] tracking-[0.6px]">ACTIVITY → INSIGHT → NEXT STEP</span>
+          <div className="relative mx-3 mt-3 flex items-center justify-between gap-4 border-t border-line pt-4">
+            <span className="font-mono text-[10px] tracking-[0.6px] text-muted">ACTIVITY → INSIGHT → NEXT STEP</span>
             <span key={sport} className="hidden animate-fade-swap text-[12px] text-muted sm:inline">
               {example.caption}
             </span>
