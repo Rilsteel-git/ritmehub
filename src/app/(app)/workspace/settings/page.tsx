@@ -65,7 +65,10 @@ export default async function SettingsPage() {
           ))}
         </ul>
         <Note>
-          Cakupan data bergantung API dan perangkat. Untuk sync manual, gunakan tombol Sinkronkan di bagian atas.
+          Cakupan data bergantung API dan perangkat.{' '}
+          {connected
+            ? 'Untuk sync manual, gunakan tombol Sinkronkan di bagian atas.'
+            : 'Tombol Sinkronkan baru muncul setelah Garmin terhubung.'}
         </Note>
       </Card>
     </>

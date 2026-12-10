@@ -20,7 +20,7 @@ const ACCOUNT_ITEMS: { href: string; label: string; icon: IconName | 'avatar' }[
  * Sidebar links on desktop. On mobile a hamburger button opens them as a panel under the top bar,
  * together with sync, settings, profile and sign out.
  */
-export default function SidebarNav() {
+export default function SidebarNav({ garminConnected }: { garminConnected: boolean }) {
   const pathname = usePathname()
   const active = activeNav(pathname)
   const current = pathname.replace(/\/$/, '')
@@ -82,7 +82,7 @@ export default function SidebarNav() {
           role="group"
           className="mt-2 flex flex-col gap-1 border-t border-white/10 pt-2 md:hidden"
         >
-          <SyncControl variant="menu" />
+          <SyncControl variant="menu" connected={garminConnected} />
           {ACCOUNT_ITEMS.map(item => (
             <Link
               key={item.href}
