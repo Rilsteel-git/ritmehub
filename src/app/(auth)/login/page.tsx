@@ -1,48 +1,29 @@
-'use client'
+import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
+import LoginForm from '@/features/auth/components/LoginForm'
+import { safeNext } from '@/features/auth/links'
+import { currentViewer } from '@/features/auth/owner-session'
+import { isSupabaseConfigured } from '@/lib/env/public'
 
-import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
+export const metadata: Metadata = { title: 'Masuk · Ritme Assistant' }
+export const dynamic = 'force-dynamic'
 
-export default function LoginPage() {
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    const email = new FormData(event.currentTarget).get('email')
-    try {
-      const response = await fetch('/api/auth/magic-link', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const data: { message?: string; error?: { message?: string } } = await response.json()
-      setMessage(data.error?.message || data.message || 'Periksa emailmu.')
-    } catch {
-      setMessage('Gagal menghubungi server. Coba lagi.')
-    }
-    setBusy(false)
-  }
-  return (
-    <main style={{ maxWidth: 460, margin: '12vh auto', padding: 24, fontFamily: 'system-ui' }}>
-      <Link href="/">← ritme.</Link>
-      <h1>Masuk ke Ritme</h1>
-      <p>Gunakan email pribadimu. Tautan masuk dikirim melalui Supabase Auth.</p>
-      <form onSubmit={submit}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          style={{ display: 'block', width: '100%', padding: 12, margin: '8px 0 16px' }}
-        />
-        <button disabled={busy} type="submit" style={{ padding: '12px 18px' }}>
-          {busy ? 'Mengirim…' : 'Kirim tautan masuk'}
-        </button>
-      </form>
-      <p role="status">{message}</p>
-    </main>
-  )
+const ERRORS: Record<string, string> = {
+  access: 'Akun ini tidak memiliki akses ke ruang pribadi Ritme.',
+  auth: 'Tautan masuk tidak valid atau sudah kedaluwarsa. Minta tautan baru.',
+  code: 'Tautan masuk tidak lengkap. Minta tautan baru.',
+  config: 'Supabase belum dikonfigurasi.',
+}
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+export default async function LoginPage({ searchParams }: Props) {
+  const params = await searchParams
+  const next = safeNext(params.next)
+  const viewer = await currentViewer()
+  // Already signed in: go straight to where the user was heading.
+  if (viewer === 'owner' || viewer === 'demo') redirect(next)
+
+  const errorKey = typeof params.error === 'string' ? params.error : ''
+  return <LoginForm next={next} demoMode={!isSupabaseConfigured()} error={ERRORS[errorKey] ?? ''} />
 }

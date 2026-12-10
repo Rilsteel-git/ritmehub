@@ -2,7 +2,12 @@ import 'server-only'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-export type LegacyTemplate = 'index.html' | 'app.html'
+/** Only the workspace is still a prototype template; the landing page is React. */
+export type LegacyTemplate = 'app.html'
+
+/** Sign-out control added to the workspace header (POST, see app/(auth)/auth/logout). */
+const LOGOUT_FORM =
+  '<form method="post" action="/auth/logout" style="margin:0"><button class="btn secondary sync-button" type="submit">Keluar</button></form>'
 
 /** Directory holding the prototype HTML templates (server-only, not publicly served). */
 const TEMPLATE_DIR = path.join(process.cwd(), 'legacy')
@@ -17,7 +22,7 @@ export async function legacyBody(file: LegacyTemplate) {
     .replaceAll('href="app.html#', 'href="/workspace#')
     .replaceAll('href="app.html"', 'href="/workspace"')
     .replaceAll('href="index.html"', 'href="/"')
-  return file === 'app.html'
-    ? adapted.replace('</nav>', '<a href="/activities"><span>Aktivitas Garmin</span></a></nav>')
-    : adapted
+  return adapted
+    .replace('</nav>', '<a href="/activities"><span>Aktivitas Garmin</span></a></nav>')
+    .replace('</a></div></header>', `</a>${LOGOUT_FORM}</div></header>`)
 }
