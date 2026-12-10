@@ -1,0 +1,101 @@
+// Tests for the readiness estimate and the session adjustment. Run: npm test.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  adjustSession,
+  bandOf,
+  readinessScore,
+  type DailyInput,
+  type ReadinessScore,
+} from '../src/features/workspace/readiness.ts'
+import type { PlannedSession } from '../src/features/workspace/training-plan.ts'
+
+const TODAY = '2026-12-10'
+const iso = (back: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10)
+const row = (back: number, sleepH: number | null, hrv: number | null, rhr: number | null, bb?: number): DailyInput => ({
+  day: iso(back),
+  sleep_seconds: sleepH === null ? null : sleepH * 3600,
+  hrv_last_night: hrv,
+  resting_hr: rhr,
+  body_battery_high: bb ?? null,
+})
+const history = Array.from({ length: 10 }, (_, i) => row(i + 1, 7.5, 60, 55, 80))
+const run = (back: number, minutes: number) => ({
+  started_at: `${iso(back)}T06:00:00+07:00`,
+  duration_s: minutes * 60,
+})
+
+test('a rested day with a steady load scores high', () => {
+  const load = Array.from({ length: 12 }, (_, i) => run(i * 2 + 1, 40))
+  const r = readinessScore([row(0, 8, 62, 54, 90), ...history], load, TODAY)
+  assert.ok(r.score !== null && r.score >= 85, `score ${r.score}`)
+  assert.equal(r.score !== null && r.band, 'siap')
+})
+
+test('poor sleep, low HRV and a high resting heart rate score low', () => {
+  const r = readinessScore([row(0, 4.5, 42, 63, 30), ...history], [], TODAY)
+  assert.ok(r.score !== null && r.score < 35, `score ${r.score}`)
+})
+
+test('a sudden jump in load lowers the score', () => {
+  const steady = Array.from({ length: 4 }, (_, i) => run(10 + i * 4, 40))
+  const spike = [...steady, run(1, 90), run(2, 90), run(4, 90), run(6, 90)]
+  const calm = readinessScore([row(0, 8, 60, 55, 80), ...history], steady, TODAY)
+  const loaded = readinessScore([row(0, 8, 60, 55, 80), ...history], spike, TODAY)
+  assert.ok(calm.score !== null && loaded.score !== null && loaded.score < calm.score)
+})
+
+test('missing or old data gives no score instead of a guess', () => {
+  assert.deepEqual(readinessScore([], [], TODAY), { score: null, reason: 'no-recent-data' })
+  assert.deepEqual(readinessScore([row(5, 8, 60, 55)], [], TODAY), { score: null, reason: 'no-recent-data' })
+  assert.deepEqual(readinessScore([row(0, null, null, null)], [], TODAY), { score: null, reason: 'too-little-data' })
+})
+
+test('with few nights only sleep and Body Battery count and the estimate is marked limited', () => {
+  const r = readinessScore([row(0, 7, 60, 55, 70)], [], TODAY)
+  assert.ok(r.score !== null && r.limited)
+  assert.equal(r.score !== null && r.components.map(c => c.key).join(), 'sleep,battery')
+})
+
+test("sleep and HRV on yesterday's row still count when today's row only has Body Battery", () => {
+  const todayRow = row(0, null, null, null, 75)
+  const r = readinessScore([todayRow, row(1, 7.5, 60, 55, 80), ...history.slice(1)], [], TODAY)
+  assert.ok(r.score !== null)
+  assert.equal(r.score !== null && r.components.map(c => c.key).join(), 'sleep,hrv,rhr,battery')
+})
+
+const session = (kind: PlannedSession['kind'], km: number): PlannedSession => ({
+  day: 2,
+  date: TODAY,
+  kind,
+  km,
+  pace: null,
+})
+const at = (score: number): ReadinessScore => ({
+  score,
+  band: bandOf(score),
+  components: [],
+  limited: false,
+})
+
+test('the session follows the readiness band', () => {
+  assert.equal(adjustSession(session('easy', 6), at(80), false).changed, false)
+  assert.equal(adjustSession(session('easy', 6), at(60), false).km, 5)
+  const tempo = adjustSession(session('quality', 8), at(40), false)
+  assert.equal(tempo.kind, 'easy')
+  assert.equal(tempo.km, 5.5)
+  const rest = adjustSession(session('long', 12), at(20), false)
+  assert.deepEqual([rest.kind, rest.km], ['rest', 0])
+})
+
+test('a very low score from few signals only lightens the session', () => {
+  const limited: ReadinessScore = { ...at(20), limited: true } as ReadinessScore
+  const a = adjustSession(session('long', 12), limited, false)
+  assert.deepEqual([a.kind, a.km], ['long', 8.5])
+})
+
+test('the race, a finished run and a missing estimate are never adjusted', () => {
+  assert.equal(adjustSession(session('race', 21), at(20), false).km, 21)
+  assert.equal(adjustSession(session('easy', 6), at(20), true).changed, false)
+  assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false).changed, false)
+})

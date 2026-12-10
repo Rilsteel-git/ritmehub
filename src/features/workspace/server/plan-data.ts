@@ -38,7 +38,7 @@ export async function loadPlanData(session: OwnerOk, today: string) {
       .eq('user_id', session.user.id)
       .gte('started_at', `${since}T00:00:00+07:00`)
       .order('started_at', { ascending: false }),
-    listDaily(session.supabase, session.user.id),
+    listDaily(session.supabase, session.user.id, 35),
     lastSyncedAt(session.supabase, session.user.id),
   ])
   return { connected: true, lastSync, daily, activities: (rows.data ?? []) as ActivityRow[] }

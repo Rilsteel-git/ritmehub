@@ -196,37 +196,3 @@ export function baselineFrom(
     paceSPerKm: meters > 0 ? seconds / (meters / 1000) : null,
   }
 }
-
-export type Readiness = { level: 'normal' | 'ringan' | 'istirahat' | 'tidak-ada-data'; reasons: string[] }
-
-type DailyInput = {
-  day: string
-  sleep_seconds: number | null
-  hrv_last_night: number | null
-  resting_hr: number | null
-  body_battery_high?: number | null
-}
-const avg = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
-
-/**
- * A simple recovery read from the last night, compared with the owner's own recent average. This is not Garmin's
- * Training Readiness score; it only uses sleep, HRV and resting heart rate that were actually synced.
- */
-export function readiness(daily: DailyInput[], today: string): Readiness {
-  const sorted = [...daily].sort((a, b) => b.day.localeCompare(a.day))
-  const latest = sorted[0]
-  if (!latest || latest.day < isoAdd(today, -2)) return { level: 'tidak-ada-data', reasons: [] }
-  const reasons: string[] = []
-  if (latest.sleep_seconds !== null && latest.sleep_seconds < 6 * 3600) reasons.push('Tidur semalam kurang dari 6 jam.')
-  const before = sorted.slice(1, 8)
-  const hrvs = before.map(d => d.hrv_last_night).filter((v): v is number => v !== null)
-  if (latest.hrv_last_night !== null && hrvs.length >= 3 && latest.hrv_last_night < avg(hrvs) * 0.85)
-    reasons.push('HRV semalam lebih rendah dari rata-rata beberapa hari terakhir.')
-  const hrs = before.map(d => d.resting_hr).filter((v): v is number => v !== null)
-  if (latest.resting_hr !== null && hrs.length >= 3 && latest.resting_hr > avg(hrs) + 5)
-    reasons.push('Denyut istirahat lebih tinggi dari biasanya.')
-  // Garmin calls a day's peak of 50 or less "low": the body has not recharged much overnight.
-  if (latest.body_battery_high != null && latest.body_battery_high <= 50)
-    reasons.push('Body Battery tertinggi hari ini rendah, tubuh belum banyak terisi ulang.')
-  return { level: reasons.length >= 2 ? 'istirahat' : reasons.length === 1 ? 'ringan' : 'normal', reasons }
-}

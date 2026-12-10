@@ -1,13 +1,7 @@
 // Unit tests for the rule-based training plan. Run: npm test (node --test, native TypeScript).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  baselineFrom,
-  buildPlan,
-  derivePaces,
-  formatPaceRange,
-  readiness,
-} from '../src/features/workspace/training-plan.ts'
+import { baselineFrom, buildPlan, derivePaces, formatPaceRange } from '../src/features/workspace/training-plan.ts'
 
 const base = {
   goal: 'Half marathon',
@@ -101,25 +95,6 @@ test('baseline counts only recent runs', () => {
   assert.deepEqual(baselineFrom([], '2026-12-10'), { weeklyKm: 0, paceSPerKm: null })
 })
 
-test('readiness compares last night with your own recent days and handles missing data', () => {
-  const day = (d: string, sleep: number | null, hrv: number | null, hr: number | null) => ({
-    day: d,
-    sleep_seconds: sleep,
-    hrv_last_night: hrv,
-    resting_hr: hr,
-  })
-  const history = [
-    day('2026-12-09', 7 * 3600, 60, 55),
-    day('2026-12-08', 7 * 3600, 62, 54),
-    day('2026-12-07', 7 * 3600, 58, 56),
-  ]
-  assert.equal(readiness([day('2026-12-10', 7.5 * 3600, 60, 55), ...history], '2026-12-10').level, 'normal')
-  assert.equal(readiness([day('2026-12-10', 5 * 3600, 60, 55), ...history], '2026-12-10').level, 'ringan')
-  assert.equal(readiness([day('2026-12-10', 5 * 3600, 40, 55), ...history], '2026-12-10').level, 'istirahat')
-  assert.equal(readiness([], '2026-12-10').level, 'tidak-ada-data')
-  assert.equal(readiness([day('2026-12-05', 7 * 3600, 60, 55)], '2026-12-10').level, 'tidak-ada-data')
-})
-
 test('the long run is the longest session of the week for every number of training days', () => {
   for (const availableDays of [2, 3, 4, 5, 6]) {
     const plan = buildPlan({ ...base, availableDays, eventDate: '2027-04-04' })!
@@ -128,12 +103,4 @@ test('the long run is the longest session of the week for every number of traini
       for (const s of w.sessions) assert.ok(long.km >= s.km, `${availableDays} days, week ${w.start}`)
     }
   }
-})
-
-test('a low Body Battery peak counts as a recovery signal', () => {
-  const day = { day: '2026-12-10', sleep_seconds: 8 * 3600, hrv_last_night: null, resting_hr: null }
-  assert.equal(readiness([{ ...day, body_battery_high: 90 }], '2026-12-10').level, 'normal')
-  const low = readiness([{ ...day, body_battery_high: 40 }], '2026-12-10')
-  assert.equal(low.level, 'ringan')
-  assert.equal(low.reasons.length, 1)
 })

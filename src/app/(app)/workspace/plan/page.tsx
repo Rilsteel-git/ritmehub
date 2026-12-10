@@ -25,6 +25,7 @@ import { applyAiPlan } from '@/features/workspace/ai-plan'
 import { regenerateAiPlan } from '@/features/workspace/server/actions'
 import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
 import { readTargets } from '@/features/workspace/server/goals-store'
+import { adjustSession, readinessScore, type Band } from '@/features/workspace/readiness'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { finishToSeconds } from '@/features/workspace/targets'
 import {
@@ -33,7 +34,6 @@ import {
   formatPace,
   formatPaceRange,
   GOAL_KM,
-  readiness,
   type PaceRange,
   type Phase,
   type SessionKind,
@@ -93,10 +93,11 @@ const stamp = new Intl.DateTimeFormat('id-ID', {
 })
 const pace = (range: PaceRange | null) => (range ? `${formatPaceRange(range)} /km` : null)
 
-const READINESS_TEXT = {
-  normal: { pill: 'Siap latihan sesuai rencana', tone: 'success' as const },
-  ringan: { pill: 'Pertimbangkan versi lebih ringan', tone: 'warning' as const },
-  istirahat: { pill: 'Pertimbangkan istirahat atau jalan santai', tone: 'warning' as const },
+const BAND_TEXT: Record<Band, { label: string; tone: 'success' | 'warning' }> = {
+  siap: { label: 'Siap latihan sesuai rencana', tone: 'success' },
+  cukup: { label: 'Cukup siap, pertimbangkan sedikit lebih ringan', tone: 'warning' },
+  rendah: { label: 'Kesiapan rendah, pilih sesi lebih ringan', tone: 'warning' },
+  'sangat-rendah': { label: 'Kesiapan sangat rendah, pertimbangkan istirahat', tone: 'warning' },
 }
 
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
@@ -150,7 +151,10 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   const doneKm = [...byDay.values()].flat().reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
   const picked = sessionAt(selected)
   const left = profile.event ? daysUntil(profile.event, today) : null
-  const ready = readiness(daily, today)
+  const ready = readinessScore(daily, activities, today)
+  const ranToday = (byDay.get(today) ?? []).length > 0
+  const todaySession = sessionAt(todayIndex)
+  const advice = todaySession ? adjustSession(todaySession, ready, ranToday) : null
   const range =
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
@@ -320,26 +324,42 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           {selected === todayIndex && (
             <div className="mt-5 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
               <strong className="block">Kondisi hari ini</strong>
-              {ready.level === 'tidak-ada-data' ? (
+              {ready.score === null ? (
                 <span className="text-ws-text-muted">
-                  Belum ada data tidur atau HRV terbaru, jadi saran memakai rencana saja. Sinkronkan Garmin untuk
-                  menyesuaikan dengan kondisimu.
+                  {ready.reason === 'no-recent-data'
+                    ? 'Belum ada data tidur atau HRV terbaru, jadi saran memakai rencana saja. Sinkronkan Garmin untuk menyesuaikan dengan kondisimu.'
+                    : 'Datanya belum cukup untuk menilai kesiapan. Sinkronkan Garmin beberapa hari.'}
                 </span>
               ) : (
                 <>
-                  <span className="mt-1 inline-block">
-                    <Pill tone={READINESS_TEXT[ready.level].tone}>{READINESS_TEXT[ready.level].pill}</Pill>
+                  <span className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="font-heading text-[28px] leading-none font-extrabold">{ready.score}</span>
+                    <span className="text-ws-text-muted">/ 100</span>
+                    <Pill tone={BAND_TEXT[ready.band].tone}>{BAND_TEXT[ready.band].label}</Pill>
                   </span>
-                  {ready.reasons.length > 0 && (
-                    <ul className="mt-2 list-disc pl-5 text-ws-text-muted">
-                      {ready.reasons.map(r => (
-                        <li key={r}>{r}</li>
-                      ))}
-                    </ul>
+                  <ul className="mt-3 grid gap-1 text-ws-text-muted">
+                    {ready.components.map(c => (
+                      <li key={c.key}>
+                        <strong className="text-ws-text">{c.label}</strong> {Math.round(c.score)} · {c.detail}
+                      </li>
+                    ))}
+                  </ul>
+                  {advice?.changed && todaySession && (
+                    <p className="mt-3 rounded-lg bg-ws-warning-background px-3 py-2">
+                      <strong>
+                        Disarankan hari ini:{' '}
+                        {advice.kind === 'rest'
+                          ? 'istirahat atau jalan santai'
+                          : `${KIND_LABEL[advice.kind]} · ${km(advice.km)}`}
+                      </strong>{' '}
+                      (rencana {KIND_LABEL[todaySession.kind]} · {km(todaySession.km)}). {advice.note}
+                    </p>
                   )}
+                  {!advice?.changed && advice?.note && <p className="mt-3">{advice.note}</p>}
                   <small className="mt-2 block text-[12px] text-ws-text-muted">
-                    Dibandingkan dengan rata-rata beberapa harimu sendiri. Ini bukan skor Training Readiness Garmin dan
-                    bukan penilaian medis.
+                    Perkiraan Ritme dari tidur, HRV, denyut istirahat, Body Battery, dan beban latihanmu dibanding
+                    rata-rata harimu sendiri. Ini bukan skor Training Readiness Garmin dan bukan penilaian medis.
+                    {ready.limited && ' Datanya masih sedikit, jadi angka ini kasar dan bisa berubah.'}
                   </small>
                 </>
               )}
