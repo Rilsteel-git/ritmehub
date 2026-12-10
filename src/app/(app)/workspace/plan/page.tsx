@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { formatDistance, formatDuration, formatStartedAt } from '@/features/activities/format'
+import { formatDistance } from '@/features/activities/format'
 import { ownerSession } from '@/features/auth/owner-session'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
 import Toast from '@/features/workspace/components/Toast'
@@ -148,7 +148,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
   }
   const doneKm = [...byDay.values()].flat().reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
   const picked = sessionAt(selected)
-  const done = byDay.get(dates[selected]) ?? []
   const left = profile.event ? daysUntil(profile.event, today) : null
   const ready = readiness(daily, today)
   const range =
@@ -156,7 +155,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
       : `${dayNumber(dates[0])} ${monthOf(dates[0])} – ${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
   const history = goals.filter(g => g.status === 'archived')
-  const recent = activities.slice(0, 5)
 
   return (
     <>
@@ -345,31 +343,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
               )}
             </div>
           )}
-          <h3 className="mt-6 mb-2 text-[13px] font-semibold">Aktivitas dari Garmin</h3>
-          {done.length ? (
-            <ul className="divide-y divide-ws-border">
-              {done.map(item => (
-                <li key={item.garmin_activity_id} className="flex items-center justify-between gap-4 py-3 text-[14px]">
-                  <span className="min-w-0">
-                    <strong className="block truncate">{item.name ?? 'Aktivitas'}</strong>
-                    <small className="text-[12px] text-ws-text-muted">{formatStartedAt(item.started_at)}</small>
-                  </span>
-                  <span className="text-right font-heading font-extrabold">
-                    {formatDistance(item.distance_m)}
-                    <small className="block font-body text-[12px] font-medium text-ws-text-muted">
-                      {formatDuration(item.duration_s)}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Belum ada aktivitas.">
-              {connected
-                ? 'Belum ada rekaman Garmin di hari ini. Tekan Sinkronkan setelah selesai berlatih.'
-                : 'Hubungkan Garmin di Pengaturan agar aktivitasmu muncul di sini.'}
-            </EmptyState>
-          )}
         </Card>
         <Card>
           <Eyebrow>EVENT BERIKUTNYA</Eyebrow>
@@ -493,28 +466,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         </Card>
       )}
 
-      <div className={`${twoCols} mt-6`}>
-        <Card>
-          <CardHead title="Riwayat latihan" kicker="Lima aktivitas terakhir dari Garmin" />
-          {recent.length ? (
-            <ul className="divide-y divide-ws-border">
-              {recent.map(item => (
-                <li key={item.garmin_activity_id} className="flex items-center justify-between gap-4 py-3 text-[14px]">
-                  <span className="min-w-0">
-                    <strong className="block truncate">{item.name ?? 'Aktivitas'}</strong>
-                    <small className="text-[12px] text-ws-text-muted">{formatStartedAt(item.started_at)}</small>
-                  </span>
-                  <span className="text-right font-heading font-extrabold">{formatDistance(item.distance_m)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Belum ada riwayat.">Aktivitas yang tersinkron dari Garmin muncul di sini.</EmptyState>
-          )}
-          <Link href={routes.history} className={buttonClass('secondary', 'mt-4')}>
-            Buka riwayat latihan
-          </Link>
-        </Card>
+      <div className="mt-6">
         <Card>
           <CardHead title="Riwayat event" kicker="Target yang pernah kamu simpan" />
           {history.length ? (
