@@ -26,7 +26,7 @@ export default function TargetForm({ profile }: { profile: DemoProfile }) {
           <DatePicker id="event" name="event" defaultValue={profile.event} clearable />
         </Field>
         <Field label="Target finish (opsional)" htmlFor="finish" hint="Jam, menit, dan detik.">
-          <DurationPicker id="finish" name="finish" defaultValue={profile.finish} placeholder="Contoh: 02:15:00" />
+          <DurationPicker id="finish" name="finish" defaultValue={profile.finish} placeholder="Pilih waktu" />
         </Field>
         <Field label="Ketersediaan latihan" htmlFor="available">
           <Select
