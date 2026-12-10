@@ -29,7 +29,7 @@ export default function HistoryFilter({ query }: { query: HistoryQuery }) {
 
   const custom = query.period === 'custom'
   return (
-    <Form action={routes.history} onSubmit={validate} className="mt-5 flex flex-wrap items-end gap-4">
+    <Form action={routes.history} onSubmit={validate} className="mt-5 grid gap-4 sm:flex sm:flex-wrap sm:items-end">
       <Field label="Periode" htmlFor="history-period">
         <select
           id="history-period"
@@ -64,23 +64,29 @@ export default function HistoryFilter({ query }: { query: HistoryQuery }) {
         </>
       ) : (
         <>
-          <Field label="Tanggal acuan" htmlFor="history-anchor" hint="Pekan dimulai Senin.">
+          <Field label="Tanggal acuan" htmlFor="history-anchor">
             <input
               type="date"
               id="history-anchor"
               name="anchor"
               defaultValue={query.anchor}
               required
-              className={inputClass}
+              aria-describedby="history-anchor-hint"
+              className={`${inputClass} sm:w-48`}
             />
           </Field>
           <input type="hidden" name="from" value={query.from} />
           <input type="hidden" name="to" value={query.to} />
         </>
       )}
-      <button type="submit" className={buttonClass('secondary', custom ? '' : 'sm:mb-[26px]')}>
+      <button type="submit" className={buttonClass('secondary')}>
         Terapkan tanggal
       </button>
+      {!custom && (
+        <small id="history-anchor-hint" className="-mt-2 w-full text-[12px] text-ws-text-muted">
+          Pekan dimulai Senin.
+        </small>
+      )}
       <p role="alert" className="w-full text-[13px] font-semibold text-ws-error empty:hidden">
         {error}
       </p>
