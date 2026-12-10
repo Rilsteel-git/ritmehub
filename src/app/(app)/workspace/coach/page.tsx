@@ -26,14 +26,15 @@ export default async function CoachPage() {
       />
       <div className="max-w-[900px]">
         <Notice>
-          Mode demo: jawaban memakai skenario tetap, bukan AI aktif. Tidak ada analisis tubuh atau rekomendasi medis.
+          Coach AI belum aktif: jawaban masih berupa panduan tetap dan belum membaca datamu. Tidak ada analisis tubuh
+          atau rekomendasi medis.
         </Notice>
 
         <div aria-live="polite" className="flex flex-col gap-4">
           <div className={`${bubble} border-ws-border bg-ws-surface`}>
-            <small className={`${who} text-ws-green`}>RITME COACH · DEMO</small>
+            <small className={`${who} text-ws-green`}>RITME COACH</small>
             Halo. Mau mengevaluasi sesi latihan terakhir, melihat tidurmu, atau menyiapkan{' '}
-            {state.profile.goal || 'target pribadi'}? Semua angka di sini adalah contoh.
+            {state.profile.goal || 'target pribadi'}?
           </div>
           {messages.map((message, i) =>
             message.role === 'user' ? (
@@ -43,7 +44,7 @@ export default async function CoachPage() {
               </div>
             ) : (
               <div key={i} className={`${bubble} border-ws-border bg-ws-surface`}>
-                <small className={`${who} text-ws-green`}>RITME COACH · DEMO</small>
+                <small className={`${who} text-ws-green`}>RITME COACH</small>
                 {message.text}
               </div>
             ),
@@ -81,11 +82,11 @@ export default async function CoachPage() {
             Kirim
           </SubmitButton>
         </form>
-        <Note>Riwayat demo tersimpan hanya di browser ini. Model AI belum aktif.</Note>
+        <Note>Riwayat percakapan tersimpan hanya di browser ini. Model AI belum aktif.</Note>
         {messages.length > 0 && (
           <form action={clearCoach}>
             <SubmitButton className="text-[13px] font-semibold text-ws-green underline underline-offset-4">
-              Hapus riwayat demo
+              Hapus riwayat percakapan
             </SubmitButton>
           </form>
         )}

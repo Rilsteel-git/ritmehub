@@ -70,7 +70,7 @@ export type SyncResult = { ok: boolean; message: string } | null
  */
 export async function connectGarmin(key: string): Promise<SyncResult> {
   await requireWorkspace(routes.settings)
-  if (!isSupabaseConfigured()) return { ok: false, message: 'Mode demo. Garmin belum bisa dihubungkan.' }
+  if (!isSupabaseConfigured()) return { ok: false, message: 'Layanan data belum aktif. Garmin belum bisa dihubungkan.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
   const apiKey = key.trim()
@@ -126,7 +126,7 @@ export async function disconnectGarmin(): Promise<SyncResult> {
 /** Manual Garmin sync from the header. Never returns secrets; errors are generic. */
 export async function syncGarmin(): Promise<SyncResult> {
   await requireWorkspace('/workspace')
-  if (!isSupabaseConfigured()) return { ok: false, message: 'Mode demo. Garmin belum terhubung.' }
+  if (!isSupabaseConfigured()) return { ok: false, message: 'Layanan data belum aktif. Garmin belum terhubung.' }
   const session = await ownerSession()
   if (!session.ok) return { ok: false, message: session.error.message }
   if (!(await isGarminConnected(session.supabase, session.user.id)))
