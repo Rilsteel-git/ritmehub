@@ -44,6 +44,8 @@ const PEAK_KM: Record<number, number> = { 5: 30, 10: 40, 21: 55, 42: 70 }
 const LONG_CAP_KM: Record<number, number> = { 5: 10, 10: 16, 21: 24, 42: 32 }
 const MIN_WEEKS: Record<number, number> = { 5: 4, 10: 6, 21: 8, 42: 12 }
 const EASY_OFFSET_S: Record<number, [number, number]> = { 5: [90, 120], 10: [75, 105], 21: [60, 90], 42: [55, 80] }
+/** Share of the week's distance that goes into the long run; fewer training days means a bigger share. */
+const LONG_SHARE: Record<number, number> = { 2: 0.5, 3: 0.42, 4: 0.36, 5: 0.32, 6: 0.3 }
 const DAYS_FACTOR: Record<number, number> = { 2: 0.6, 3: 0.75, 4: 0.9, 5: 1, 6: 1.05 }
 const LIST_LIMIT = 16
 
@@ -134,7 +136,7 @@ export function buildPlan(input: PlanInput): TrainingPlan | null {
     km = half(km)
 
     const sessions: PlannedSession[] = []
-    const longKm = Math.min(longCap, Math.max(3, half(km * (days === 2 ? 0.45 : 0.32))))
+    const longKm = Math.min(longCap, Math.max(3, half(km * (LONG_SHARE[days] ?? 0.32))))
     const quality = days >= 4 && (phase === 'build' || phase === 'peak')
     const qualityKm = quality ? Math.max(3, half(km * 0.2)) : 0
     const trainDays = pattern.map((kind, d) => (kind ? d : -1)).filter(d => d >= 0)

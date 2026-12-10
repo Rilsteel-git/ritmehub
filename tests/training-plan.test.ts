@@ -119,3 +119,13 @@ test('readiness compares last night with your own recent days and handles missin
   assert.equal(readiness([], '2026-12-10').level, 'tidak-ada-data')
   assert.equal(readiness([day('2026-12-05', 7 * 3600, 60, 55)], '2026-12-10').level, 'tidak-ada-data')
 })
+
+test('the long run is the longest session of the week for every number of training days', () => {
+  for (const availableDays of [2, 3, 4, 5, 6]) {
+    const plan = buildPlan({ ...base, availableDays, eventDate: '2027-04-04' })!
+    for (const w of plan.weeks.filter(w => w.phase === 'base' || w.phase === 'build' || w.phase === 'peak')) {
+      const long = w.sessions.find(s => s.kind === 'long')!
+      for (const s of w.sessions) assert.ok(long.km >= s.km, `${availableDays} days, week ${w.start}`)
+    }
+  }
+})
