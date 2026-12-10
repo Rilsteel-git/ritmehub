@@ -9,10 +9,10 @@ export function loginHref(next: string = APP_HOME) {
   return `/login?next=${encodeURIComponent(next)}`
 }
 
-/** Workspace screens addressed by the legacy hash router. */
+/** Workspace screens linked from public pages. */
 export const workspaceScreens = {
-  dashboard: `${APP_HOME}#dashboard`,
-  garminSettings: `${APP_HOME}#settings`,
+  dashboard: APP_HOME,
+  garminSettings: `${APP_HOME}/settings`,
 } as const
 
 /**

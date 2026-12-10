@@ -1,9 +1,7 @@
-/*
- * Tailwind entry for the public pages (landing + auth).
- * Imported only by the (marketing) and (auth) layouts so Tailwind's preflight
- * never touches the legacy workspace, which keeps its own stylesheet.
- */
+/* Tailwind entry for every page; imported once by the root layout. */
 @import 'tailwindcss';
+/* Workspace palette generated from design/tokens.json (npm run tokens). */
+@import './tokens.css';
 
 @theme {
   --color-paper: #e8e9e6;

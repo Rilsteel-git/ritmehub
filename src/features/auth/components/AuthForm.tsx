@@ -73,7 +73,7 @@ export default function AuthForm({ mode, next: requestedNext, error, configured 
       })
       const data: { redirect?: string; message?: string; error?: { message?: string } } = await response.json()
       if (data.redirect) {
-        // Full navigation: the workspace is a separate (legacy) page that needs the new session cookie.
+        // Full navigation so the workspace renders with the new session cookie.
         window.location.assign(safeNext(data.redirect))
         return
       }

@@ -8,8 +8,6 @@ const nextConfig: NextConfig = {
       '*.css': { loaders: ['@tailwindcss/turbopack'] },
     },
   },
-  // Prototype HTML templates are read from disk at request time; include them in the server trace.
-  outputFileTracingIncludes: { '/*': ['./legacy/**/*'] },
 }
 
 export default nextConfig

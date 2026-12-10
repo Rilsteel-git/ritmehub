@@ -1,0 +1,32 @@
+/* Generated from design/tokens.json by `npm run tokens`. Do not edit by hand. */
+@theme {
+  --color-ws-canvas: #f3f4f1;
+  --color-ws-surface: #ffffff;
+  --color-ws-surface-subtle: #edf0eb;
+  --color-ws-text: #161c1a;
+  --color-ws-text-muted: #5c6661;
+  --color-ws-border: #d8ded8;
+  --color-ws-primary: #191e1b;
+  --color-ws-primary-text: #ffffff;
+  --color-ws-accent: #fc602f;
+  --color-ws-accent-text: #181a16;
+  --color-ws-success-background: #e7f3ec;
+  --color-ws-success-text: #226343;
+  --color-ws-warning-background: #fff3da;
+  --color-ws-warning-text: #7b5516;
+  --color-ws-error-background: #ffeded;
+  --color-ws-error: #a33131;
+  --color-ws-focus: #4c6d60;
+  --color-ws-sidebar: #191e1b;
+  --color-ws-sidebar-text: #c4cec6;
+  --color-ws-sidebar-active: #fc602f;
+  --color-ws-sidebar-active-text: #181a16;
+  --color-ws-green: #4c6d60;
+  --color-chart-pace: #4c6d60;
+  --color-chart-heart-rate: #b44150;
+  --color-chart-planned: #d4e0d8;
+  --color-chart-actual: #4c6d60;
+  --color-chart-grid: #d8ded8;
+  --shadow-card: 0 4px 22px rgba(16,43,46,.025);
+  --shadow-floating: 0 16px 48px rgba(16,43,46,.14);
+}
