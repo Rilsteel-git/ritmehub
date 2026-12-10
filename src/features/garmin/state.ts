@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from '@/lib/env/public'
 import type { SupabaseServerClient } from '@/lib/supabase/server'
 import type { GarminDaily } from '@/types/database'
 import { isGarminConnected } from './connection'
+import { wakeFromSleep } from './wake'
 
 export type GarminState = { connected: false } | { connected: true; supabase: SupabaseServerClient; userId: string }
 
@@ -45,4 +46,28 @@ export async function lastSyncedAt(supabase: SupabaseServerClient, userId: strin
     .limit(1)
     .maybeSingle()
   return data?.synced_at ?? null
+}
+
+/** Wake-up times (minutes after midnight) of the recent nights that have sleep data, newest first. */
+export async function recentWakeMinutes(
+  supabase: SupabaseServerClient,
+  userId: string,
+  nights = 14,
+): Promise<number[]> {
+  const { data, error } = await supabase
+    .from('garmin_daily')
+    .select('raw')
+    .eq('user_id', userId)
+    .not('sleep_seconds', 'is', null)
+    .order('day', { ascending: false })
+    .limit(nights)
+  if (error) {
+    console.error('Wake time lookup failed:', error.message)
+    return []
+  }
+  return (data ?? []).flatMap(row => {
+    const raw = row.raw && typeof row.raw === 'object' && !Array.isArray(row.raw) ? row.raw : null
+    const minutes = wakeFromSleep(raw?.sleep)
+    return minutes === null ? [] : [minutes]
+  })
 }

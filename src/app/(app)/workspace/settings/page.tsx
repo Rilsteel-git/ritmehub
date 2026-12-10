@@ -4,6 +4,8 @@ import { routes } from '@/features/workspace/nav'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 import { ownerSession } from '@/features/auth/owner-session'
 import { isGarminConnected } from '@/features/garmin/connection'
+import { recentWakeMinutes } from '@/features/garmin/state'
+import { formatClock, summarizeWake } from '@/features/garmin/wake'
 import { hasAiKey } from '@/features/ai/key-store'
 import AiKeyForm from '@/features/workspace/components/AiKeyForm'
 import GarminConnection from '@/features/workspace/components/GarminConnection'
@@ -23,10 +25,12 @@ export default async function SettingsPage() {
   // "Connected" means the owner pasted a key and Garmin accepted it; the key itself stays encrypted on the server.
   let connected = false
   let aiSaved = false
+  let wake: ReturnType<typeof summarizeWake> = null
   if (isSupabaseConfigured()) {
     const session = await ownerSession()
     connected = session.ok && (await isGarminConnected(session.supabase, session.user.id))
     aiSaved = session.ok && (await hasAiKey(session.supabase))
+    if (session.ok && connected) wake = summarizeWake(await recentWakeMinutes(session.supabase, session.user.id))
   }
 
   return (
@@ -59,6 +63,24 @@ export default async function SettingsPage() {
             Dokumentasi Garmin
           </a>
         </p>
+        {connected && (
+          <div className="mt-6 rounded-xl border border-ws-border bg-ws-surface-subtle px-4 py-3 text-[13px]">
+            <strong className="block">Jam sync yang disarankan</strong>
+            {wake ? (
+              <p className="mt-1 text-ws-text-muted">
+                Kamu biasanya bangun sekitar {formatClock(wake.wake)} (rata-rata {wake.nights} malam terakhir). Sync
+                paling pas sekitar <strong className="text-ws-text">{formatClock(wake.sync)}</strong>, saat tidur, HRV,
+                dan Body Battery pagi sudah lengkap. Jam harus sudah tersinkron ke Garmin Connect di ponsel dulu.
+                {wake.nights < 3 && ' Datanya baru sedikit, jadi angka ini bisa berubah.'}
+              </p>
+            ) : (
+              <p className="mt-1 text-ws-text-muted">
+                Belum ada data tidur dengan jam bangun. Tekan Sinkronkan setelah bangun beberapa hari; jam yang pas akan
+                muncul di sini.
+              </p>
+            )}
+          </div>
+        )}
         <ul className="mt-6 divide-y divide-ws-border border-t border-ws-border">
           {DATA.map(item => (
             <li key={item} className="flex justify-between gap-4 py-4 text-[14px]">
