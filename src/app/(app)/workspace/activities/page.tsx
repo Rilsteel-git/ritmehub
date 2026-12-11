@@ -36,7 +36,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<'/works
     ? ((
         await session.supabase
           .from('activities')
-          .select('started_at,duration_s,distance_m,rpe')
+          .select('started_at,duration_s,distance_m,rpe,aerobic_stress')
           .eq('user_id', session.user.id)
           .gte('started_at', `${since}T00:00:00+07:00`)
       ).data ?? [])
@@ -48,8 +48,8 @@ export default async function ActivitiesPage({ searchParams }: PageProps<'/works
     <>
       <PageIntro
         eyebrow="AKTIVITAS"
-        title="Semua larimu, satu tempat."
-        description="Aktivitas dari Garmin, Huawei, dan Strava, terbaru di atas. Isi RPE (seberapa berat terasa, 1 sampai 10) agar beban latihan lebih akurat."
+        title="Jejak latihanmu."
+        description="Setiap sesi, dari yang terbaru. Usaha tiap sesi dihitung otomatis dari data jammu."
       />
       {!session.ok ? (
         <Notice tone="error">{session.error.message}</Notice>
@@ -58,7 +58,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<'/works
       ) : activities.length === 0 ? (
         <Card>
           <EmptyState title="Belum ada aktivitas tersimpan.">
-            Hubungkan Garmin di Pengaturan, lalu tekan Sinkronkan.
+            Sesi latihanmu akan muncul di sini setelah data tersinkron. Tekan Sinkronkan di bagian atas.
           </EmptyState>
         </Card>
       ) : (

@@ -1,10 +1,10 @@
 import { Icon } from '@/features/workspace/components/ui'
 import { formatClock, formatPace } from '../format'
-import { RpeForm, type ActivityTableRow } from './RpeForm'
+import { estimateEffort } from '@/features/workspace/readiness'
+import type { ActivityTableRow } from '../types'
 
 export type FeedActivity = ActivityTableRow & { calories?: number | null; recovery_h?: number | null; source?: string }
 
-const SOURCE_LABEL: Record<string, string> = { garmin_personal: 'Garmin', huawei: 'Huawei', strava: 'Strava' }
 const when = new Intl.DateTimeFormat('id-ID', {
   weekday: 'long',
   day: 'numeric',
@@ -38,6 +38,7 @@ function Figure({ label, value, unit }: { label: string; value: string; unit?: s
 function ActivityCard({ item }: { item: FeedActivity }) {
   const pace = formatPace(item.distance_m, item.duration_s, item.sport).replace(' /km', '')
   const isRun = !item.sport || /run/i.test(item.sport)
+  const effort = estimateEffort(item)
   return (
     <li className="rounded-[20px] border border-ws-border bg-ws-surface p-5 shadow-card sm:p-6">
       <div className="flex items-start gap-3.5">
@@ -50,11 +51,6 @@ function ActivityCard({ item }: { item: FeedActivity }) {
           </h3>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-ws-text-muted">
             <span>{item.started_at ? when.format(new Date(item.started_at)) : '—'}</span>
-            {item.source && SOURCE_LABEL[item.source] && (
-              <span className="rounded-md border border-ws-border px-1.5 py-px text-[11px] font-semibold">
-                {SOURCE_LABEL[item.source]}
-              </span>
-            )}
           </p>
         </div>
         {item.sport && (
@@ -69,17 +65,22 @@ function ActivityCard({ item }: { item: FeedActivity }) {
         <Figure label="Detak jantung" value={item.avg_hr != null ? String(item.avg_hr) : '—'} unit="bpm" />
       </dl>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ws-border pt-4">
-        <p className="text-[13px] text-ws-text-muted">
-          {item.calories != null && <span>{item.calories} kkal</span>}
-          {item.calories != null && item.recovery_h != null && <span aria-hidden="true"> · </span>}
-          {item.recovery_h != null && <span>Pulih ±{item.recovery_h} jam</span>}
+      {(effort != null || item.calories != null || item.recovery_h != null) && (
+        <p className="mt-5 flex flex-wrap gap-x-2 border-t border-ws-border pt-4 text-[13px] text-ws-text-muted">
+          {[
+            effort != null && `Usaha ±${effort}/10`,
+            item.calories != null && `${item.calories} kkal`,
+            item.recovery_h != null && `Pulih ±${item.recovery_h} jam`,
+          ]
+            .filter(Boolean)
+            .map((part, i) => (
+              <span key={i}>
+                {i > 0 && <span aria-hidden="true">· </span>}
+                {part}
+              </span>
+            ))}
         </p>
-        <label className="flex items-center gap-2 text-[13px] font-semibold">
-          RPE
-          <RpeForm id={item.garmin_activity_id} value={item.rpe} />
-        </label>
-      </div>
+      )}
     </li>
   )
 }
