@@ -36,3 +36,13 @@ export function formatPace(meters: number | string | null, seconds: number | str
 export function formatHeartRate(bpm: number | null) {
   return bpm != null ? `${bpm} bpm` : EMPTY
 }
+
+/** Elapsed time as m:ss, or h:mm:ss from one hour up, for the big numbers on an activity card. */
+export function formatClock(seconds: number | string | null) {
+  const total = seconds != null ? Math.round(Number(seconds)) : NaN
+  if (!Number.isFinite(total) || total <= 0) return EMPTY
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}

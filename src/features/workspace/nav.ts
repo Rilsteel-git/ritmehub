@@ -16,22 +16,21 @@ export const routes = {
 
 export const NAV_ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: routes.dashboard, label: 'Hari ini', icon: 'home' },
+  { href: routes.activities, label: 'Aktivitas', icon: 'history' },
+  { href: routes.plan, label: 'Rencana latihan', icon: 'calendar' },
   // Phase 2: per-kilometer run analysis. The page is only a placeholder until split data is stored, so it stays out of the menu.
   // { href: routes.run, label: 'Analisis lari', icon: 'activity' },
-  { href: routes.history, label: 'Riwayat latihan', icon: 'history' },
-  { href: routes.plan, label: 'Rencana latihan', icon: 'calendar' },
-  { href: routes.coach, label: 'Coach pribadi', icon: 'spark' },
-  { href: routes.activities, label: 'Aktivitas Garmin', icon: 'layers' },
+  // Phase 2: personal coach, hidden for now.
+  // { href: routes.coach, label: 'Coach pribadi', icon: 'spark' },
 ]
 
 const TITLES: Record<string, string> = {
   [routes.dashboard]: 'Hari ini',
   [routes.run]: 'Analisis lari',
-  [routes.history]: 'Riwayat latihan',
   [routes.plan]: 'Rencana latihan',
   [routes.targets]: 'Rencana latihan / Target & event',
   [routes.coach]: 'Coach pribadi',
-  [routes.activities]: 'Aktivitas Garmin',
+  [routes.activities]: 'Aktivitas',
   [routes.settings]: 'Pengaturan',
   [routes.profile]: 'My Profile',
 }

@@ -24,6 +24,11 @@ type ActivityRow = {
   duration_s: number | null
   avg_hr: number | null
   rpe: number | null
+  recovery_h: number | null
+  aerobic_stress: number | null
+  anaerobic_stress: number | null
+  vo2max: number | null
+  calories: number | null
   source: string
   raw_summary: Json
   synced_at: string
@@ -98,6 +103,11 @@ export type Database = {
           | 'duration_s'
           | 'avg_hr'
           | 'rpe'
+          | 'recovery_h'
+          | 'aerobic_stress'
+          | 'anaerobic_stress'
+          | 'vo2max'
+          | 'calories'
           | 'source'
           | 'raw_summary'
           | 'synced_at'
