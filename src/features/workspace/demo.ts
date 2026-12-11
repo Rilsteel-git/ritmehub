@@ -4,6 +4,8 @@ export type DemoProfile = {
   name: string
   sport: string
   goal: string
+  /** Name of the event, free text, or empty. */
+  eventName: string
   /** Event date, YYYY-MM-DD, or empty. */
   event: string
   /** Target finish hh:mm:ss, or empty. */
@@ -18,7 +20,15 @@ export type ChatMessage = { role: 'user' | 'assistant'; text: string }
 export type DemoState = { profile: DemoProfile; planned: boolean; questions: string[] }
 
 export const DEFAULT_DEMO_STATE: DemoState = {
-  profile: { name: 'Alex', sport: 'Lari', goal: 'Half marathon', event: '2027-03-14', finish: '', available: '' },
+  profile: {
+    name: 'Alex',
+    sport: 'Lari',
+    goal: 'Half marathon',
+    eventName: '',
+    event: '2027-03-14',
+    finish: '',
+    available: '',
+  },
   planned: false,
   questions: [],
 }
@@ -27,11 +37,18 @@ export const GOALS = ['5K', '10K', 'Half marathon', 'Marathon'] as const
 export const AVAILABLE_DAYS = [2, 3, 4, 5, 6] as const
 export const FINISH_PATTERN = /^\d{1,2}:[0-5]\d:[0-5]\d$/
 
-export type TargetInput = Pick<DemoProfile, 'goal' | 'event' | 'finish' | 'available'>
+export type TargetInput = Pick<DemoProfile, 'goal' | 'eventName' | 'event' | 'finish' | 'available'>
 
 /** Applies the target form; fields imported from Garmin (name, sport) are never overwritten. */
 export function applyTargets(profile: DemoProfile, input: TargetInput): DemoProfile {
-  return { ...profile, goal: input.goal, event: input.event, finish: input.finish.trim(), available: input.available }
+  return {
+    ...profile,
+    goal: input.goal,
+    eventName: input.eventName.trim(),
+    event: input.event,
+    finish: input.finish.trim(),
+    available: input.available,
+  }
 }
 
 export const MAX_MESSAGE = 1000
@@ -47,14 +64,14 @@ export const COACH_PROMPTS = [
 /** Scripted coach reply for the demo; it never invents body metrics. */
 export function coachAnswer(question: string, profile: DemoProfile): string {
   if (/istirahat|pulih|latihan/i.test(question))
-    return 'Contoh alur setelah latihan: aktivitas tersinkron → cek kelengkapan data → evaluasi beban dan tren pemulihan → rekomendasi disertai alasan.\n\nAku belum bisa menentukan berapa jam kamu perlu istirahat dari data contoh. Jika Garmin menyediakan metrik recovery yang sesuai, tampilkan sumber dan waktu ukurnya. Jika tidak, AI menjelaskan keterbatasan tanpa mengarang durasi. Check-in tetap opsional.'
+    return 'Alurnya: aktivitas tersinkron, cek kelengkapan data, evaluasi beban dan tren pemulihan, lalu rekomendasi disertai alasan.\n\nAku belum bisa menentukan berapa jam kamu perlu istirahat. Jika Garmin menyediakan metrik pemulihan yang sesuai, sumber dan waktu ukurnya akan ditampilkan. Jika tidak, aku menjelaskan keterbatasannya tanpa mengarang durasi. Check-in tetap opsional.'
   if (/tidur/i.test(question))
-    return 'Data contoh: tidur 7 jam 24 menit. Satu malam belum cukup untuk menyimpulkan kondisi tubuh.\n\nCoach produksi akan melihat tren beberapa malam, konsistensi waktu tidur, rasa kantuk, dan latihan terakhir. Tidur dievaluasi dari data yang tersedia; tidak ada target tidur wajib pada onboarding.'
+    return 'Satu malam belum cukup untuk menyimpulkan kondisi tubuh. Angka tidur terbarumu ada di halaman Hari ini.\n\nCoach akan melihat tren beberapa malam, konsistensi waktu tidur, rasa kantuk, dan latihan terakhir. Tidur dievaluasi dari data yang tersedia; tidak ada target tidur wajib.'
   if (/event/i.test(question))
-    return `Target contohmu: ${profile.goal || 'belum ada event'}, tanggal ${profile.event || 'belum ditentukan'}.\n\nSebelum menyusun persiapan, coach membutuhkan jarak event, target finish, pengalaman, volume latihan terkini, hari tersedia, dan keluhan/cedera. Jadwal kemudian dievaluasi mingguan dan setelah sesi berat. Demo ini belum menghasilkan program latihan personal.`
+    return `Targetmu: ${profile.goal || 'belum ada event'}, tanggal ${profile.event || 'belum ditentukan'}.\n\nSebelum menyusun persiapan, coach membutuhkan jarak event, target finish, pengalaman, volume latihan terkini, hari tersedia, dan keluhan atau cedera. Jadwal kemudian dievaluasi mingguan dan setelah sesi berat. Program latihan personal belum dibuat otomatis.`
   if (/makan|asupan|nutrisi/i.test(question))
     return 'Garmin tidak otomatis memberi tahu semua makanan yang kamu konsumsi. Kita perlu catatan makanan, porsi, minuman, preferensi, alergi, dan sumber data yang disepakati.\n\nCoach dapat membantu meninjau kebiasaan dan persiapan makan sekitar latihan. Estimasi harus ditandai; data kalori wearable tidak dianggap sebagai kebutuhan asupan yang pasti.'
-  return 'Dalam versi produksi, aku akan membaca ringkasan latihan, tren tidur, HRV jika tersedia, dan check-in kamu sebelum memberikan saran. Demo ini belum menganalisis data sungguhan.'
+  return 'Setelah coach AI aktif, aku akan membaca ringkasan latihan, tren tidur, HRV jika tersedia, dan check-in kamu sebelum memberikan saran. Saat ini aku belum menganalisis datamu.'
 }
 
 /** Conversation shown in the coach screen, rebuilt from the stored questions. */

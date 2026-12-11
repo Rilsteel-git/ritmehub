@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { routes } from '../nav'
 import { syncGarmin, type SyncResult } from '../server/actions'
+import Toast from './Toast'
 import { buttonClass, Icon } from './ui'
 
 const syncTime = new Intl.DateTimeFormat('id-ID', {
@@ -30,6 +31,11 @@ export default function SyncControl({
     ? 'Sinkronisasi…'
     : (result?.message ??
       (lastSync ? `Terakhir sinkron ${syncTime.format(new Date(lastSync))}` : 'Belum pernah tersinkron'))
+  const toast = result?.at ? (
+    <Toast key={result.at} show param="" tone={result.ok ? 'success' : 'error'}>
+      {result.ok ? `Selamat! Data Garmin berhasil diperbarui. ${result.message}` : result.message}
+    </Toast>
+  ) : null
   // Nothing to sync until Garmin is connected: point to the connection page instead of offering a button that cannot work.
   if (!connected) {
     return variant === 'menu' ? (
@@ -53,6 +59,7 @@ export default function SyncControl({
   if (variant === 'menu') {
     return (
       <form action={action}>
+        {toast}
         <button
           type="submit"
           disabled={pending}
@@ -75,6 +82,7 @@ export default function SyncControl({
   }
   return (
     <form action={action} className="flex items-center gap-3">
+      {toast}
       <small
         role="status"
         className={`sr-only max-w-[220px] truncate text-[12px] lg:not-sr-only ${result && !result.ok ? 'text-ws-error' : 'text-ws-text-muted'}`}

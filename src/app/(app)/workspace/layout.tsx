@@ -8,10 +8,12 @@ import { lastSyncedAt } from '@/features/garmin/state'
 import Breadcrumb from '@/features/workspace/components/Breadcrumb'
 import SidebarNav from '@/features/workspace/components/SidebarNav'
 import SyncControl from '@/features/workspace/components/SyncControl'
-import { Badge, Icon } from '@/features/workspace/components/ui'
+import { Icon } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
 import { isSupabaseConfigured } from '@/lib/env/public'
-import { getGarminApiKey } from '@/lib/env/server'
+
+// A first sync reaches about eight weeks back and takes longer than a routine one.
+export const maxDuration = 60
 
 export const metadata: Metadata = {
   title: { template: '%s · Ritme', default: 'Ritme' },
@@ -28,7 +30,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   // Connected once the owner pressed Hubungkan and Garmin accepted the key; a key alone is not enough.
   let garminConnected = false
   let lastSync: string | null = null
-  if (isSupabaseConfigured() && getGarminApiKey() !== null) {
+  if (isSupabaseConfigured()) {
     const session = await ownerSession()
     garminConnected = session.ok && (await isGarminConnected(session.supabase, session.user.id))
     if (session.ok && garminConnected) lastSync = await lastSyncedAt(session.supabase, session.user.id)
@@ -57,15 +59,14 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         <p className="hidden font-mono text-[10px] tracking-[1.6px] text-[#a6bfba] md:block">PERSONAL WORKSPACE</p>
         <SidebarNav garminConnected={garminConnected} lastSync={lastSync} />
         <div className="mt-auto hidden border-t border-white/10 pt-5 md:block">
-          <Badge className="border-white/15 bg-white/5 text-[#a6bfba]">PROTOTYPE v0.5</Badge>
-          <p className="mt-3 font-heading text-[15px] leading-relaxed font-semibold text-[#e7efeb]">
+          <p className="font-heading text-[15px] leading-relaxed font-semibold text-[#e7efeb]">
             Lebih paham datamu.
             <br />
             Lebih terarah langkahmu.
           </p>
           {!garminConnected && (
             <small className="mt-3 block text-[12px] leading-relaxed text-[#a6bfba]">
-              Mode eksplorasi. Metrik memakai data contoh sampai Garmin terhubung.
+              Hubungkan Garmin di Pengaturan untuk melihat datamu.
             </small>
           )}
         </div>
@@ -75,11 +76,6 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         <header className="flex h-16 items-center justify-between gap-3 border-b border-ws-border bg-white/86 px-[18px] md:h-[76px] md:px-6 lg:h-[84px] lg:px-10">
           <Breadcrumb />
           <div className="hidden items-center gap-3 md:flex">
-            {!garminConnected && (
-              <span className="hidden xl:block">
-                <Badge>DATA DEMO</Badge>
-              </span>
-            )}
             <SyncControl connected={garminConnected} lastSync={lastSync} />
             <Link
               href={routes.settings}
@@ -118,7 +114,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           <Link href="/" className="hover:text-ws-text">
             RITME ASSISTANT / BERANDA
           </Link>
-          <span>PROTOTYPE · AI COACH BELUM TERHUBUNG</span>
+          <span>AI COACH BELUM AKTIF</span>
         </footer>
       </div>
     </div>

@@ -18,6 +18,10 @@ export type DailyRow = {
   stress_level: number | null
   hrv_last_night: number | null
   hrv_status: string | null
+  body_battery_high: number | null
+  body_battery_low: number | null
+  body_battery_charged: number | null
+  body_battery_drained: number | null
   raw: Json
 }
 
@@ -26,6 +30,7 @@ export type DailySources = {
   steps?: unknown
   stress?: unknown
   hrv?: unknown
+  bodyBattery?: unknown
   sleep?: unknown
   /** Heart rate has one request per day, keyed by day. */
   heartRate?: Record<string, unknown>
@@ -68,8 +73,29 @@ const empty = (userId: string, day: string): DailyRow => ({
   stress_level: null,
   hrv_last_night: null,
   hrv_status: null,
+  body_battery_high: null,
+  body_battery_low: null,
+  body_battery_charged: null,
+  body_battery_drained: null,
   raw: {},
 })
+
+/**
+ * Body Battery levels (0 to 100) of one day. Garmin lists each reading as an array and names the position of every
+ * field in a descriptor list; fall back to the third position, where the level sits in the usual layout.
+ */
+function bodyBatteryLevels(day: Record<string, unknown>): number[] {
+  const descriptor = list(day.bodyBatteryValueDescriptorDTOList)
+    .map(record)
+    .find(d => d?.bodyBatteryValueDescriptorKey === 'bodyBatteryLevel')
+  const index =
+    descriptor && typeof descriptor.bodyBatteryValueDescriptorIndex === 'number'
+      ? descriptor.bodyBatteryValueDescriptorIndex
+      : 2
+  return list(day.bodyBatteryValuesArray)
+    .map(reading => (Array.isArray(reading) ? num(reading[index]) : null))
+    .filter((level): level is number => level !== null && level >= 0 && level <= 100)
+}
 
 /** Merges the endpoint answers into one row per day. Days Garmin has no data for are left out. */
 export function mapDaily(userId: string, sources: DailySources): DailyRow[] {
@@ -113,6 +139,26 @@ export function mapDaily(userId: string, sources: DailySources): DailyRow[] {
     target.hrv_last_night = int(data.lastNightAvg)
     target.hrv_status = typeof data.status === 'string' ? data.status : null
     keep(target, 'hrv', data)
+  }
+
+  for (const item of list(sources.bodyBattery)) {
+    const data = record(item)
+    const target = data && row(data.date)
+    if (!data || !target) continue
+    const levels = bodyBatteryLevels(data)
+    if (levels.length) {
+      target.body_battery_high = Math.max(...levels)
+      target.body_battery_low = Math.min(...levels)
+    }
+    target.body_battery_charged = int(data.charged)
+    target.body_battery_drained = int(data.drained)
+    // Only the summary: the full per-minute series is large and not needed.
+    keep(target, 'bodyBattery', {
+      charged: int(data.charged),
+      drained: int(data.drained),
+      high: target.body_battery_high,
+      low: target.body_battery_low,
+    })
   }
 
   for (const item of list(sources.sleep)) {

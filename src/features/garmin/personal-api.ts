@@ -1,6 +1,14 @@
 import 'server-only'
 import type { GarminActivity } from './types'
 
+/** Garmin refused the key (wrong, revoked or expired). */
+export class GarminKeyRejected extends Error {
+  constructor() {
+    super('Garmin rejected the API key')
+    this.name = 'GarminKeyRejected'
+  }
+}
+
 const BASE_URL = 'https://personal.connectapi.garmin.com'
 
 /** Exchanges the personal API key for a short-lived access token. The key never leaves the server. */
@@ -10,6 +18,7 @@ export async function requestAccessToken(apiKey: string) {
     headers: { Authorization: `ApiKey ${apiKey}` },
     cache: 'no-store',
   })
+  if (response.status === 401 || response.status === 403) throw new GarminKeyRejected()
   if (!response.ok) throw new Error(`Garmin token request failed (${response.status})`)
   const raw = (await response.text()).trim()
   let token = raw

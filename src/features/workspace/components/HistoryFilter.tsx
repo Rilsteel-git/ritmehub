@@ -1,10 +1,12 @@
 'use client'
 
 import Form from 'next/form'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { historyBounds, isPeriod, PERIODS, type HistoryQuery } from '../history'
 import { routes } from '../nav'
-import { buttonClass, Field, inputClass } from './ui'
+import DatePicker from './fields/DatePicker'
+import Select from './fields/Select'
+import { buttonClass, Field } from './ui'
 
 /**
  * GET form via next/form (client navigation, still works without JavaScript; the server validates too). With JavaScript, an invalid
@@ -12,6 +14,7 @@ import { buttonClass, Field, inputClass } from './ui'
  */
 export default function HistoryFilter({ query }: { query: HistoryQuery }) {
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
 
   function validate(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget)
@@ -29,51 +32,36 @@ export default function HistoryFilter({ query }: { query: HistoryQuery }) {
 
   const custom = query.period === 'custom'
   return (
-    <Form action={routes.history} onSubmit={validate} className="mt-5 grid gap-4 sm:flex sm:flex-wrap sm:items-end">
+    <Form
+      ref={formRef}
+      action={routes.history}
+      onSubmit={validate}
+      className="mt-5 grid gap-4 sm:flex sm:flex-wrap sm:items-end"
+    >
       <Field label="Periode" htmlFor="history-period">
-        <select
+        <Select
           id="history-period"
           name="period"
           defaultValue={query.period}
-          onChange={event => event.currentTarget.form?.requestSubmit()}
-          className={`${inputClass} sm:w-48`}
-        >
-          {PERIODS.map(p => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+          options={PERIODS.map(p => ({ value: p.value, label: p.label }))}
+          onChange={() => formRef.current?.requestSubmit()}
+          className="sm:w-48"
+        />
       </Field>
       {custom ? (
         <>
           <Field label="Dari tanggal" htmlFor="history-from">
-            <input
-              type="date"
-              id="history-from"
-              name="from"
-              defaultValue={query.from}
-              required
-              className={inputClass}
-            />
+            <DatePicker id="history-from" name="from" defaultValue={query.from} />
           </Field>
           <Field label="Sampai tanggal" htmlFor="history-to">
-            <input type="date" id="history-to" name="to" defaultValue={query.to} required className={inputClass} />
+            <DatePicker id="history-to" name="to" defaultValue={query.to} />
           </Field>
           <input type="hidden" name="anchor" value={query.anchor} />
         </>
       ) : (
         <>
           <Field label="Tanggal acuan" htmlFor="history-anchor">
-            <input
-              type="date"
-              id="history-anchor"
-              name="anchor"
-              defaultValue={query.anchor}
-              required
-              aria-describedby="history-anchor-hint"
-              className={`${inputClass} sm:w-48`}
-            />
+            <DatePicker id="history-anchor" name="anchor" defaultValue={query.anchor} className="sm:w-52" />
           </Field>
           <input type="hidden" name="from" value={query.from} />
           <input type="hidden" name="to" value={query.to} />
