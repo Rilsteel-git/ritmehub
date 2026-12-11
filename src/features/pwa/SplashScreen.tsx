@@ -11,7 +11,7 @@ export const splashGuard = `try{if(sessionStorage.getItem('${SEEN_KEY}'))documen
 
 /**
  * Launch screen for the installed app: rounded "r." logo, the Ritme wordmark with an orange dot after it, then
- * "Ritme Assistant". It is rendered by the server and shown by CSS only in standalone mode (see app.css), so there is no
+ * "Personal Assistant". It is rendered by the server and shown by CSS only in standalone mode (see app.css), so there is no
  * flash of the page behind it and nothing appears in a normal browser tab. It shows once per launch, then fades out.
  */
 export default function SplashScreen() {
@@ -40,7 +40,7 @@ export default function SplashScreen() {
         Ritme
         <span className="ml-1 block size-2.5 rounded-full bg-orange" />
       </p>
-      <p className="mt-5 text-[13px] font-medium tracking-[0.14em] text-muted uppercase">Ritme Assistant</p>
+      <p className="mt-5 text-[13px] font-medium tracking-[0.14em] text-muted uppercase">Personal Assistant</p>
     </div>
   )
 }
