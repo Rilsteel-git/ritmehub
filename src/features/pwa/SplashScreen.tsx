@@ -40,7 +40,9 @@ export default function SplashScreen() {
         Ritme
         <span className="ml-1 block size-2.5 rounded-full bg-orange" />
       </p>
-      <p className="mt-5 text-[13px] font-medium tracking-[0.14em] text-muted uppercase">Personal Assistant</p>
+      <p className="mt-4 font-heading text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-soft">
+        Personal Assistant
+      </p>
     </div>
   )
 }
