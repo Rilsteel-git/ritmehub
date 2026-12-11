@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import PwaRegister from '@/features/pwa/PwaRegister'
+import SplashScreen, { splashGuard } from '@/features/pwa/SplashScreen'
 import { fontVariables } from '@/styles/fonts'
 import '@/styles/app.css'
 
@@ -18,6 +19,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="id" className={fontVariables} data-scroll-behavior="smooth">
       <body>
+        <script dangerouslySetInnerHTML={{ __html: splashGuard }} />
+        <SplashScreen />
         {children}
         <PwaRegister />
       </body>
