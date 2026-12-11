@@ -1,10 +1,12 @@
 /*
- * Ritme MCP server (read only). Every tool returns a summary of the owner's own data: no raw Garmin payload, no keys,
- * and nothing can be written. The data comes from token-checked database functions; `call` is injected so tests can
- * run without a database.
+ * Ritme MCP server. Every tool returns a summary of the owner's own data: no raw Garmin payload and no keys. Reads are
+ * always allowed; the three write tools (check-in, set/update target) only work with a token registered with
+ * can_write. The data comes from token-checked database functions; `call` is injected so tests can run without a
+ * database.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import * as z from 'zod'
+import { finishToSeconds } from '../src/features/workspace/targets.ts'
 import { adjustSession, readinessScore, type DailyInput, type Symptom } from '../src/features/workspace/readiness.ts'
 import {
   baselineFrom,
@@ -15,7 +17,14 @@ import {
 } from '../src/features/workspace/training-plan.ts'
 
 export type Call = (
-  fn: 'mcp_daily' | 'mcp_activities' | 'mcp_goals' | 'mcp_checkins',
+  fn:
+    | 'mcp_daily'
+    | 'mcp_activities'
+    | 'mcp_goals'
+    | 'mcp_checkins'
+    | 'mcp_save_checkin'
+    | 'mcp_save_goal'
+    | 'mcp_update_goal',
   args: Record<string, unknown>,
 ) => Promise<unknown[]>
 
@@ -58,6 +67,11 @@ const NOT_GARMIN =
 export function createRitmeServer(call: Call, now: () => Date = () => new Date()): McpServer {
   const server = new McpServer({ name: 'ritme', version: '1.0.0' })
   const readOnly = { readOnlyHint: true, openWorldHint: false }
+  const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  const finish = z
+    .string()
+    .regex(/^\d{1,2}:[0-5]\d:[0-5]\d$/)
+    .refine(v => finishToSeconds(v) !== null, 'Finish time must be above zero')
   const rows = async <T>(fn: Parameters<Call>[0], args: Record<string, unknown> = {}) => (await call(fn, args)) as T[]
 
   server.registerTool(
@@ -221,6 +235,91 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
         })),
         warnings: plan?.warnings ?? [],
       })
+    },
+  )
+
+  server.registerTool(
+    'ritme_save_checkin',
+    {
+      description:
+        "Saves the owner's symptom check-in for a day (sehat, lemas, demam, sakit); replaces that day's check-in. Needs a write token.",
+      inputSchema: {
+        status: z.enum(['sehat', 'lemas', 'demam', 'sakit']),
+        day: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe('YYYY-MM-DD, defaults to today (Jakarta). Up to 30 days back.'),
+      },
+      annotations: writes,
+    },
+    async ({ status, day }) => {
+      const saved = await rows<{ day: string; status: string }>('mcp_save_checkin', {
+        p_day: day ?? jakartaToday(now()),
+        p_status: status,
+      })
+      return text({ saved: saved[0] ?? null })
+    },
+  )
+
+  const targetOut = (g: Record<string, unknown> | undefined) =>
+    g && {
+      goal: g.title,
+      eventName: g.event_name,
+      eventDate: g.event_date,
+      targetFinishSeconds: g.target_finish_s,
+      trainingDaysPerWeek: g.available_days,
+      status: g.status,
+    }
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+  server.registerTool(
+    'ritme_set_target',
+    {
+      description:
+        'Creates a new active target. The previous active target is archived into the history, not deleted. Needs a write token.',
+      inputSchema: {
+        goal: z.enum(['5K', '10K', 'Half marathon', 'Marathon']),
+        eventName: z.string().max(80).optional(),
+        eventDate: date.optional().describe('YYYY-MM-DD'),
+        finish: finish.optional().describe('Target finish time, h:mm:ss'),
+        trainingDaysPerWeek: z.number().int().min(2).max(6).optional(),
+      },
+      annotations: writes,
+    },
+    async ({ goal, eventName, eventDate, finish: time, trainingDaysPerWeek }) => {
+      const out = await rows<Record<string, unknown>>('mcp_save_goal', {
+        p_title: goal,
+        p_event_name: eventName ?? null,
+        p_event_date: eventDate ?? null,
+        p_target_finish_s: time ? finishToSeconds(time) : null,
+        p_available_days: trainingDaysPerWeek ?? null,
+      })
+      return text({ target: targetOut(out[0]) })
+    },
+  )
+
+  server.registerTool(
+    'ritme_update_target',
+    {
+      description:
+        'Changes fields of the active target; fields left out stay as they are. Its AI plan is dropped and rebuilt from the new values. Needs a write token.',
+      inputSchema: {
+        eventName: z.string().max(80).optional(),
+        eventDate: date.optional().describe('YYYY-MM-DD'),
+        finish: finish.optional().describe('Target finish time, h:mm:ss'),
+        trainingDaysPerWeek: z.number().int().min(2).max(6).optional(),
+      },
+      annotations: { ...writes, idempotentHint: true },
+    },
+    async ({ eventName, eventDate, finish: time, trainingDaysPerWeek }) => {
+      const out = await rows<Record<string, unknown>>('mcp_update_goal', {
+        p_event_name: eventName ?? null,
+        p_event_date: eventDate ?? null,
+        p_target_finish_s: time ? finishToSeconds(time) : null,
+        p_available_days: trainingDaysPerWeek ?? null,
+      })
+      return text({ target: targetOut(out[0]) })
     },
   )
 

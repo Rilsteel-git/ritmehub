@@ -55,10 +55,41 @@ test('the date is Jakarta time', () => {
   assert.equal(jakartaToday(new Date('2026-12-09T20:00:00Z')), '2026-12-10')
 })
 
-test('only the four read-only tools are offered', async () => {
+test('four read tools and three write tools are offered, writes marked non-destructive', async () => {
   const { tools } = await (await connect()).listTools()
-  assert.deepEqual(tools.map(t => t.name).sort(), ['ritme_activities', 'ritme_plan', 'ritme_today', 'ritme_wellness'])
-  assert.ok(tools.every(t => t.annotations?.readOnlyHint === true))
+  assert.deepEqual(tools.map(t => t.name).sort(), [
+    'ritme_activities',
+    'ritme_plan',
+    'ritme_save_checkin',
+    'ritme_set_target',
+    'ritme_today',
+    'ritme_update_target',
+    'ritme_wellness',
+  ])
+  const writing = tools.filter(t => t.annotations?.readOnlyHint === false).map(t => t.name).sort()
+  assert.deepEqual(writing, ['ritme_save_checkin', 'ritme_set_target', 'ritme_update_target'])
+  assert.ok(tools.every(t => t.annotations?.destructiveHint !== true))
+})
+
+test('write tools send validated values to the database functions', async () => {
+  const sent: { fn: string; args: Record<string, unknown> }[] = []
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const server = createRitmeServer(async (fn, args) => {
+    sent.push({ fn, args })
+    return [{ day: '2026-12-10', status: 'sehat', title: '10K', target_finish_s: 3600 }]
+  }, () => NOW)
+  const client = new Client({ name: 'test', version: '1' })
+  await Promise.all([server.connect(a), client.connect(b)])
+  await client.callTool({ name: 'ritme_save_checkin', arguments: { status: 'sehat' } })
+  await client.callTool({ name: 'ritme_set_target', arguments: { goal: '10K', finish: '1:00:00', trainingDaysPerWeek: 3 } })
+  assert.deepEqual(sent[0], { fn: 'mcp_save_checkin', args: { p_day: '2026-12-10', p_status: 'sehat' } })
+  assert.equal(sent[1].args.p_target_finish_s, 3600)
+  assert.equal(sent[1].args.p_available_days, 3)
+  const bad = await client.callTool({ name: 'ritme_set_target', arguments: { goal: '10K', finish: '0:00:00' } })
+  assert.equal(bad.isError, true)
+  const worse = await client.callTool({ name: 'ritme_save_checkin', arguments: { status: 'baik' } })
+  assert.equal(worse.isError, true)
+  assert.equal(sent.length, 2)
 })
 
 test('today returns a readiness estimate with its components and the not-Garmin note', async () => {
