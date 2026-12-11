@@ -1,8 +1,5 @@
-import { saveCheckinAction } from '../server/actions'
-import { durationMinutes, formatDuration, KIND_LABEL } from '../session-info'
-import type { Band, Symptom } from '../readiness'
+import type { Band } from '../readiness'
 import type { TodayView } from '../today'
-import { formatPaceRange, type Paces } from '../training-plan'
 import { ReadinessDial } from './art'
 import { Eyebrow, Icon, Pill } from './ui'
 
@@ -17,42 +14,17 @@ const BAND: Record<Band, { head: string; accent: string; line: string; tone: 'su
   },
   'sangat-rendah': { head: 'Perlu', accent: 'pulih.', line: 'Tubuhmu butuh istirahat. Jangan memaksa.', tone: 'error' },
 }
-const SYMPTOMS: { value: Symptom; label: string }[] = [
-  { value: 'sehat', label: 'Sehat' },
-  { value: 'lemas', label: 'Lemas' },
-  { value: 'demam', label: 'Demam' },
-  { value: 'sakit', label: 'Sakit' },
-]
-const SYMPTOM_LABEL: Record<Symptom, string> = { sehat: 'Sehat', lemas: 'Lemas', demam: 'Demam', sakit: 'Sakit' }
 const bar = (score: number) => (score >= 70 ? 'bg-ws-green' : score >= 50 ? 'bg-[#d6a23c]' : 'bg-ws-accent')
-const km = (n: number) => `${n.toFixed(1).replace(/\.0$/, '').replace('.', ',')} km`
 
 /**
  * Compact light readiness card for the Today and History pages (the plan page has its own dark hero). Shows the score and
- * what it is made of; the check-in is offered only for today. With `session`, it also summarises the planned session.
+ * what it is made of; the check-in lives on the plan page.
  */
-export default function ReadinessCard({
-  view,
-  paces,
-  dateLabel,
-  back,
-  session = false,
-}: {
-  view: TodayView
-  paces: Paces | null
-  dateLabel: string
-  /** Page to return to after the check-in; leave out where no check-in is offered. */
-  back?: string
-  session?: boolean
-}) {
-  const { ready, symptom, planned, advice, mode, ranKm } = view
+export default function ReadinessCard({ view, dateLabel }: { view: TodayView; dateLabel: string }) {
+  const { ready, symptom, mode } = view
   const sick = symptom === 'demam' || symptom === 'sakit'
   const scored = ready.score !== null && mode !== 'future'
   const band = scored ? BAND[ready.band] : null
-  const shown = advice ?? (planned ? { kind: planned.kind, km: planned.km } : null)
-  const pace =
-    shown && shown.kind !== 'rest' ? (shown.kind === 'quality' ? paces?.tempo : (planned?.pace ?? paces?.easy)) : null
-  const minutes = shown && shown.kind !== 'rest' && pace ? durationMinutes(shown.km, pace) : null
 
   return (
     <section
@@ -124,59 +96,6 @@ export default function ReadinessCard({
             {ready.conflicts.join(' ')} Estimasi ini terbatas.
           </div>
         </div>
-      )}
-
-      {session && (
-        <div className="mt-5 rounded-2xl border border-ws-border px-4 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Eyebrow className="!mb-0">{mode === 'today' ? 'SESI HARI INI' : 'RENCANA HARI ITU'}</Eyebrow>
-            {mode === 'past' && symptom && <Pill tone="neutral">Badan: {SYMPTOM_LABEL[symptom]}</Pill>}
-          </div>
-          {shown ? (
-            <p className="mt-2 font-heading text-[20px] font-extrabold tracking-[-0.03em]">
-              {shown.kind === 'rest' ? 'Istirahat atau jalan santai' : `${KIND_LABEL[shown.kind]} · ${km(shown.km)}`}
-              {minutes && (
-                <span className="ml-2 font-body text-[14px] font-semibold text-ws-text-muted">
-                  ≈ {formatDuration(minutes)}
-                </span>
-              )}
-            </p>
-          ) : (
-            <p className="mt-2 text-[14px] text-ws-text-muted">Tidak ada sesi terjadwal.</p>
-          )}
-          {pace && <p className="mt-1 text-[13px] text-ws-text-muted">Pace {formatPaceRange(pace)} /km</p>}
-          {mode === 'past' && (
-            <p className="mt-2 text-[13px]">
-              {ranKm > 0 ? (
-                <>
-                  Dilari: <strong>{km(ranKm)}</strong>
-                </>
-              ) : (
-                <span className="text-ws-text-muted">Belum ada lari tercatat.</span>
-              )}
-            </p>
-          )}
-        </div>
-      )}
-
-      {back && mode === 'today' && (
-        <form action={saveCheckinAction} className="mt-5">
-          <input type="hidden" name="back" value={back} />
-          <span className="mb-2 block text-[14px] font-semibold">Bagaimana badanmu hari ini?</span>
-          <span className="grid grid-cols-4 gap-1 rounded-2xl bg-ws-surface-subtle p-1">
-            {SYMPTOMS.map(item => (
-              <button
-                key={item.value}
-                name="status"
-                value={item.value}
-                aria-pressed={symptom === item.value}
-                className="min-h-11 rounded-xl px-1 text-[14px] font-semibold text-ws-text-muted transition-colors hover:text-ws-text aria-pressed:bg-ws-primary aria-pressed:text-white"
-              >
-                {item.label}
-              </button>
-            ))}
-          </span>
-        </form>
       )}
 
       <small className="mt-auto block pt-5 text-[12px] leading-relaxed text-ws-text-muted">
