@@ -55,10 +55,11 @@ test('the date is Jakarta time', () => {
   assert.equal(jakartaToday(new Date('2026-12-09T20:00:00Z')), '2026-12-10')
 })
 
-test('four read tools and three write tools are offered, writes marked non-destructive', async () => {
+test('four read tools and four write tools are offered, writes marked non-destructive', async () => {
   const { tools } = await (await connect()).listTools()
   assert.deepEqual(tools.map(t => t.name).sort(), [
     'ritme_activities',
+    'ritme_import_activities',
     'ritme_plan',
     'ritme_save_checkin',
     'ritme_set_target',
@@ -70,7 +71,12 @@ test('four read tools and three write tools are offered, writes marked non-destr
     .filter(t => t.annotations?.readOnlyHint === false)
     .map(t => t.name)
     .sort()
-  assert.deepEqual(writing, ['ritme_save_checkin', 'ritme_set_target', 'ritme_update_target'])
+  assert.deepEqual(writing, [
+    'ritme_import_activities',
+    'ritme_save_checkin',
+    'ritme_set_target',
+    'ritme_update_target',
+  ])
   assert.ok(tools.every(t => t.annotations?.destructiveHint !== true))
 })
 
@@ -136,4 +142,35 @@ test('a sickness check-in turns today into rest', async () => {
   checkins = []
   assert.equal(out.symptomCheckin, 'sakit')
   assert.equal(out.suggestion === null || out.suggestion.kind === 'rest', true)
+})
+
+test('import sends snake_case rows and rejects bad batches before any lookup', async () => {
+  const sent: Record<string, unknown>[] = []
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const server = createRitmeServer(
+    async (fn, args) => {
+      assert.equal(fn, 'mcp_import_activities')
+      sent.push(args)
+      return [{ imported: 1, skipped: 0 }]
+    },
+    () => NOW,
+  )
+  const client = new Client({ name: 'test', version: '1' })
+  await Promise.all([server.connect(a), client.connect(b)])
+  const run = { id: '123', sport: 'Run', startedAt: '2026-11-28T00:30:00+07:00', distanceM: 5000, durationS: 1500 }
+  const ok = parse(await client.callTool({ name: 'ritme_import_activities', arguments: { activities: [run] } }))
+  assert.deepEqual(ok, { received: 1, imported: 1, skipped: 0 })
+  const row = (sent[0].p_items as Record<string, unknown>[])[0]
+  assert.equal(row.started_at, '2026-11-28T00:30:00+07:00')
+  assert.equal(row.distance_m, 5000)
+  for (const activities of [
+    [],
+    [{ ...run, startedAt: 'kemarin' }],
+    [{ ...run, distanceM: -1 }],
+    [{ ...run, avgHr: 500 }],
+  ]) {
+    const bad = await client.callTool({ name: 'ritme_import_activities', arguments: { activities } })
+    assert.equal(bad.isError, true)
+  }
+  assert.equal(sent.length, 1)
 })

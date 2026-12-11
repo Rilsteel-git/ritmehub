@@ -17,6 +17,7 @@ Tool tulis (hanya jalan dengan token `--write`):
 | --- | --- |
 | `ritme_save_checkin` | Simpan check-in gejala (sehat, lemas, demam, sakit) untuk hari ini atau sampai 30 hari ke belakang |
 | `ritme_set_target` | Buat target aktif baru; target lama dipindah ke riwayat, tidak dihapus |
+| `ritme_import_activities` | Impor riwayat aktivitas dari aplikasi lain (misalnya Strava), maksimal 500 per panggilan. Hanya menambah; impor ulang tidak membuat baris ganda, dan yang cocok dengan aktivitas Garmin dilewati |
 | `ritme_update_target` | Ubah nama event, tanggal, waktu target, atau hari latihan pada target aktif |
 
 Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
