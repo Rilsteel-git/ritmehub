@@ -1,6 +1,6 @@
 # MCP lokal untuk data Ritme
 
-Server MCP yang berjalan **hanya di komputermu** (stdio, tanpa alamat publik). Claude bisa membaca ringkasan data Ritme: tidur, HRV, denyut istirahat, Body Battery, aktivitas, kesiapan, dan rencana. Secara bawaan **hanya baca**. Token yang dibuat dengan `--write` juga bisa menyimpan check-in dan target. Tidak ada tool yang menghapus data, dan tidak ada data mentah Garmin, key Garmin, atau key AI.
+Server MCP yang berjalan **di komputermu** (stdio), dengan endpoint HTTP opsional di aplikasi (lihat bagian "Endpoint HTTP"). Claude bisa membaca ringkasan data Ritme: tidur, HRV, denyut istirahat, Body Battery, aktivitas, kesiapan, dan rencana. Secara bawaan **hanya baca**. Token yang dibuat dengan `--write` juga bisa menyimpan check-in dan target. Tidak ada tool yang menghapus data, dan tidak ada data mentah Garmin, key Garmin, atau key AI.
 
 ## Tool
 
@@ -37,6 +37,28 @@ Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
    ```powershell
    claude mcp add ritme --scope user -- node "C:\path\ke\GarminAssistent\mcp\main.ts"
    ```
+
+## Endpoint HTTP (untuk klien yang tidak bisa menjalankan proses lokal)
+
+Aplikasi juga menyajikan server yang sama di `POST /api/mcp` (Streamable HTTP, tanpa sesi). Pakai ini bila klien tidak bisa menjalankan `mcp/main.ts`, misalnya klien yang hanya mendukung server MCP lewat HTTP.
+
+- Autentikasi: header `Authorization: Bearer <token>`, token `ritme_mcp_…` yang sama dengan yang dibuat `npm run mcp:token`. Token hanya diteruskan ke fungsi `mcp_*` (yang memeriksa hash-nya); tidak disimpan di server dan tidak memakai service role key.
+- Tanpa token atau bentuk token salah → `401`. `GET` dan `DELETE` → `405`.
+- Tool dan izin tulis sama persis dengan versi lokal: token tanpa `--write` tetap hanya baca.
+- Hanya pakai lewat HTTPS. Token ini membuka data kesehatan, jadi buat token **khusus perangkat/klien** ini dan cabut bila perangkat hilang.
+- Contoh `.mcp.json` untuk plugin:
+
+  ```json
+  {
+    "mcpServers": {
+      "ritme": {
+        "type": "http",
+        "url": "https://<domain-aplikasi>/api/mcp",
+        "headers": { "Authorization": "Bearer ${RITME_MCP_TOKEN}" }
+      }
+    }
+  }
+  ```
 
 ## Mencabut atau mengganti
 
