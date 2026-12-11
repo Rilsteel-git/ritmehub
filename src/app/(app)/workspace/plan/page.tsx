@@ -1,32 +1,53 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { formatDistance, formatDuration, formatStartedAt } from '@/features/activities/format'
-import { garminState } from '@/features/garmin/state'
+import { formatDistance } from '@/features/activities/format'
+import { ownerSession } from '@/features/auth/owner-session'
+import DismissibleNotice from '@/features/workspace/components/DismissibleNotice'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
+import Toast from '@/features/workspace/components/Toast'
 import {
   buttonClass,
   Card,
+  CardHead,
   EmptyState,
   Eyebrow,
-  Note,
+  MetricCard,
   Notice,
   PageIntro,
   Pill,
+  table,
   twoCols,
 } from '@/features/workspace/components/ui'
 import { routes } from '@/features/workspace/nav'
-import { daysUntil, localDay, todayIso, weekDates, weekPattern, type SessionKind } from '@/features/workspace/plan'
-import { readDemoState } from '@/features/workspace/server/demo-store'
+import { daysUntil, isRecent, localDay, todayIso, weekDates } from '@/features/workspace/plan'
+import { hasAiKey } from '@/features/ai/key-store'
+import { regenerateAiPlan } from '@/features/workspace/server/actions'
+import { listCheckins } from '@/features/workspace/server/checkins'
+import ReadinessPanel from '@/features/workspace/components/ReadinessPanel'
+import { currentPlan, decideToday, type CheckinDay } from '@/features/workspace/today'
+import { durationMinutes, formatDuration, KIND_LABEL } from '@/features/workspace/session-info'
+import { loadPlanData, type ActivityRow } from '@/features/workspace/server/plan-data'
+import { readTargets } from '@/features/workspace/server/goals-store'
 import { requireWorkspace } from '@/features/workspace/server/guard'
+import { finishToSeconds } from '@/features/workspace/targets'
+import {
+  baselineFrom,
+  buildPlan,
+  formatPace,
+  formatPaceRange,
+  GOAL_KM,
+  type PaceRange,
+  type Phase,
+  type SessionKind,
+} from '@/features/workspace/training-plan'
+import { isSupabaseConfigured } from '@/lib/env/public'
 
 export const metadata: Metadata = { title: 'Rencana latihan' }
+// The AI step can take up to a minute when a target is saved or the plan is rebuilt.
+export const maxDuration = 60
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
-const SESSION_LABEL: Record<SessionKind, string> = { easy: 'Easy run', long: 'Long run' }
-const SESSION_HINT: Record<SessionKind, string> = {
-  easy: 'Lari santai dengan intensitas ringan untuk menjaga kebiasaan dan membangun volume.',
-  long: 'Sesi terpanjang pekan ini, dijalankan pelan dan stabil.',
-}
+const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 const MONTHS = [
   'Januari',
   'Februari',
@@ -41,52 +62,91 @@ const MONTHS = [
   'November',
   'Desember',
 ]
+const KIND_HINT: Record<SessionKind, string> = {
+  easy: 'Lari santai, napas masih bisa mengobrol. Tujuannya membangun volume tanpa menumpuk lelah.',
+  long: 'Sesi terpanjang pekan ini. Jalankan pelan dan stabil, jangan mengejar pace.',
+  quality:
+    'Sesi pace target: pemanasan ringan, bagian utama di sekitar pace event secara terkendali, lalu pendinginan.',
+  race: 'Hari event. Mulai terkendali dan jaga tenaga untuk paruh akhir.',
+}
+const PHASE_LABEL: Record<Phase, string> = {
+  base: 'Fondasi',
+  build: 'Membangun',
+  peak: 'Puncak',
+  taper: 'Taper',
+  race: 'Pekan event',
+}
 
+const daysAgo = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
 const dayNumber = (iso: string) => Number(iso.slice(8))
 const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]
 const dateLabel = (iso: string) => `${dayNumber(iso)} ${monthOf(iso)} ${iso.slice(0, 4)}`
-
-type WeekActivity = {
-  garmin_activity_id: string
-  name: string | null
-  started_at: string | null
-  distance_m: number | string | null
-  duration_s: number | string | null
-}
+const km = (n: number) => `${n.toFixed(1).replace(/\.0$/, '')} km`
+const stamp = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Bangkok',
+})
+const pace = (range: PaceRange | null) => (range ? `${formatPaceRange(range)} /km` : null)
 
 export default async function PlanPage({ searchParams }: PageProps<'/workspace/plan'>) {
   await requireWorkspace(routes.plan)
-  const { day } = await searchParams
-  const { profile } = await readDemoState()
+  const { day, saved, ai } = await searchParams
+  const { profile, active } = await readTargets()
 
   const today = todayIso()
   const dates = weekDates(today)
   const todayIndex = dates.indexOf(today)
   const parsed = Number(day)
   const selected = Number.isInteger(parsed) && parsed >= 1 && parsed <= 7 ? parsed - 1 : todayIndex
-  const pattern = weekPattern(profile.available)
 
-  // Real activities from Garmin for this week, grouped by calendar day (UTC+7).
-  const garmin = await garminState()
-  const byDay = new Map<string, WeekActivity[]>()
-  if (garmin.connected) {
-    const next = new Date(Date.parse(`${dates[6]}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-    const { data } = await garmin.supabase
-      .from('activities')
-      .select('garmin_activity_id,name,started_at,distance_m,duration_s')
-      .eq('user_id', garmin.userId)
-      .gte('started_at', `${dates[0]}T00:00:00+07:00`)
-      .lt('started_at', `${next}T00:00:00+07:00`)
-      .order('started_at', { ascending: true })
-    for (const item of data ?? []) {
-      const key = localDay(item.started_at)
-      if (key) byDay.set(key, [...(byDay.get(key) ?? []), item])
+  // Garmin data (connection, last sync, wellness days, five weeks of activities) and whether an AI key is saved.
+  let connected = false
+  let lastSync: string | null = null
+  let daily: Awaited<ReturnType<typeof loadPlanData>>['daily'] = []
+  let activities: ActivityRow[] = []
+  let aiKey = false
+  let checkins: CheckinDay[] = []
+  if (isSupabaseConfigured()) {
+    const session = await ownerSession()
+    if (session.ok) {
+      ;({ connected, lastSync, daily, activities } = await loadPlanData(session, today))
+      aiKey = await hasAiKey(session.supabase)
+      checkins = await listCheckins(session.supabase, session.user.id, daysAgo(today, 7))
     }
   }
 
-  const picked = pattern[selected]
-  const done = byDay.get(dates[selected]) ?? []
-  const left = daysUntil(profile.event, today)
+  const available = Number(profile.available) || 0
+  const baseline = baselineFrom(activities, today)
+  const rulePlan =
+    profile.goal && available
+      ? buildPlan({
+          goal: profile.goal,
+          eventDate: profile.event || null,
+          targetFinishS: finishToSeconds(profile.finish),
+          availableDays: available,
+          today,
+          baseline,
+        })
+      : null
+  const aiRecord = active?.ai_plan ?? null
+  // The AI nudge and a lower restart after sickness are applied in one place; so is today's decision.
+  const plan = currentPlan(rulePlan, aiRecord, checkins, today)
+  const week = plan?.weeks[0] ?? null
+  const sessionAt = (i: number) => week?.sessions.find(s => s.day === i) ?? null
+
+  const byDay = new Map<string, typeof activities>()
+  for (const item of activities) {
+    const key = localDay(item.started_at)
+    if (key && dates.includes(key)) byDay.set(key, [...(byDay.get(key) ?? []), item])
+  }
+  const doneKm = [...byDay.values()].flat().reduce((sum, a) => sum + (Number(a.distance_m) || 0), 0) / 1000
+  const picked = sessionAt(selected)
+  const left = profile.event ? daysUntil(profile.event, today) : null
+  const todayView = decideToday({ daily, activities, checkins, plan, today, day: dates[selected] })
   const range =
     monthOf(dates[0]) === monthOf(dates[6])
       ? `${dayNumber(dates[0])}–${dayNumber(dates[6])} ${monthOf(dates[6])} ${dates[6].slice(0, 4)}`
@@ -94,20 +154,113 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
 
   return (
     <>
+      <Toast show={saved === '1'} param="saved">
+        Target berhasil tersimpan
+      </Toast>
+      {ai === 'ok' && (
+        <Toast show param="ai">
+          AI selesai menyusun rencanamu
+        </Toast>
+      )}
+      {ai && ai !== 'ok' && ai !== 'no-key' && ai !== 'no-plan' && (
+        <Toast show param="ai" tone="error">
+          {ai === 'key-rejected'
+            ? 'Key AI ditolak. Periksa key di Pengaturan. Rencana memakai aturan sederhana.'
+            : 'AI belum bisa menyusun rencana sekarang. Rencana memakai aturan sederhana; coba "Susun ulang dengan AI" nanti.'}
+        </Toast>
+      )}
       <PlanTabs active="plan" />
       <PageIntro
         eyebrow="RENCANA MINGGUAN"
         title="Konsisten, dengan ruang untuk pulih."
         description={`Pekan ${range}.`}
       />
-      <Notice>
-        {profile.available
-          ? `Pola pekan ini mengikuti ketersediaanmu (${profile.available} hari per minggu): hanya sebaran hari latihan dan istirahat. Belum memperhitungkan riwayat latihan, cedera, dan jarak event.`
-          : 'Atur ketersediaan latihan di Target & event agar pola pekan ini terisi.'}
-      </Notice>
+
+      {!connected ? (
+        <DismissibleNotice id="garmin-not-connected" tone="info">
+          Garmin belum terhubung, jadi rencana memakai targetmu saja.{' '}
+          <Link href={routes.settings} className="font-semibold underline underline-offset-4">
+            Hubungkan Garmin
+          </Link>{' '}
+          agar volume dan pace awal mengikuti larimu.
+        </DismissibleNotice>
+      ) : lastSync && isRecent(lastSync, 36) ? (
+        <DismissibleNotice id={`garmin-fresh-${lastSync}`} tone="success">
+          Selamat, data Garmin sudah terbarui. Sinkron terakhir {stamp.format(new Date(lastSync))}.
+        </DismissibleNotice>
+      ) : (
+        <DismissibleNotice id={`garmin-stale-${lastSync ?? 'never'}`}>
+          Data Garmin belum terbarui
+          {lastSync ? ` sejak ${stamp.format(new Date(lastSync))}` : ' (belum pernah tersinkron)'}. Rencana tetap
+          memakai targetmu dan data yang sudah ada. Tekan <strong>Sinkronkan</strong>; kalau gagal, key Garmin mungkin
+          kedaluwarsa, tempel yang baru di{' '}
+          <Link href={routes.settings} className="font-semibold underline underline-offset-4">
+            Pengaturan
+          </Link>
+          .
+        </DismissibleNotice>
+      )}
+
+      {!profile.goal || !available ? (
+        <Card className="mb-6">
+          <EmptyState title="Belum ada rencana.">
+            Pilih target event dan jumlah hari latihan per minggu. Setelah disimpan, rencana per pekan lengkap dengan
+            jarak dan pace akan muncul di sini.
+          </EmptyState>
+          <Link href={routes.targets} className={buttonClass('primary')}>
+            Atur target event
+          </Link>
+        </Card>
+      ) : !plan ? (
+        <Notice tone="error">
+          Rencana belum bisa dibuat: tanggal event sudah lewat atau target tidak dikenal.{' '}
+          <Link href={routes.targets} className="font-semibold underline underline-offset-4">
+            Perbarui target
+          </Link>
+          .
+        </Notice>
+      ) : (
+        <>
+          {plan.warnings.map(text => (
+            <DismissibleNotice key={text} id={`warning-${text}`}>
+              {text}
+            </DismissibleNotice>
+          ))}
+          <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <MetricCard
+              label="Target pekan ini"
+              value={km(week?.km ?? 0)}
+              icon="route"
+              note={`Fase ${PHASE_LABEL[week?.phase ?? 'base'].toLowerCase()} · sudah ${km(doneKm)}`}
+            />
+            <MetricCard
+              label="Pace easy"
+              value={plan.paces.easy ? formatPaceRange(plan.paces.easy) : '—'}
+              unit={plan.paces.easy ? '/km' : undefined}
+              icon="activity"
+              note={plan.paces.easy ? 'Untuk easy run' : 'Isi target finish untuk pace'}
+            />
+            <MetricCard
+              label="Pace target event"
+              value={plan.paces.race ? formatPace(plan.paces.race) : '—'}
+              unit={plan.paces.race ? '/km' : undefined}
+              icon="spark"
+              note={profile.finish ? `Finish ${profile.finish}` : 'Belum ada target finish'}
+            />
+            <MetricCard
+              label="Pace long run"
+              value={plan.paces.long ? formatPaceRange(plan.paces.long) : '—'}
+              unit={plan.paces.long ? '/km' : undefined}
+              icon="route"
+              note="Pelan dan stabil"
+            />
+          </div>
+        </>
+      )}
 
       <nav aria-label="Hari dalam pekan" className="my-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
         {dates.map((date, i) => {
+          const planned = sessionAt(i)
           const sessions = byDay.get(date) ?? []
           const meters = sessions.reduce((sum, s) => sum + (Number(s.distance_m) || 0), 0)
           return (
@@ -124,7 +277,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
               </small>
               <strong className="mt-2 mb-3 block font-heading text-[26px] font-extrabold">{dayNumber(date)}</strong>
               <span className="block text-[12px] leading-normal">
-                {pattern[i] ? SESSION_LABEL[pattern[i]] : profile.available ? 'Istirahat' : 'Belum diatur'}
+                {planned ? `${KIND_LABEL[planned.kind]} · ${km(planned.km)}` : plan ? 'Istirahat' : 'Belum diatur'}
               </span>
               {sessions.length > 0 && (
                 <span className="mt-1.5 block text-[12px] font-semibold text-ws-green">
@@ -136,52 +289,53 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         })}
       </nav>
 
+      <ReadinessPanel
+        view={todayView}
+        paces={plan?.paces ?? null}
+        back={routes.plan}
+        dateLabel={`${DAY_NAMES[selected]}, ${dayNumber(dates[selected])} ${monthOf(dates[selected])}`}
+      />
+
       <div className={twoCols}>
         <Card>
-          <Pill>{i18nDay(selected, dates[selected])}</Pill>
+          <Pill>{`${DAY_NAMES[selected]}, ${dayNumber(dates[selected])} ${monthOf(dates[selected])}`}</Pill>
           <h2 className="mt-5 font-heading text-[24px] font-extrabold tracking-[-0.03em]">
-            {picked ? SESSION_LABEL[picked] : profile.available ? 'Istirahat' : 'Belum ada pola'}
+            {picked ? `${KIND_LABEL[picked.kind]} · ${km(picked.km)}` : plan ? 'Istirahat' : 'Belum ada rencana'}
           </h2>
+          {picked && (
+            <p className="mt-2 text-[14px]">
+              {pace(picked.pace) ? (
+                <>
+                  Pace <strong>{pace(picked.pace)}</strong>
+                  {durationMinutes(picked.km, picked.pace) && (
+                    <>
+                      {' '}
+                      · <strong>≈ {formatDuration(durationMinutes(picked.km, picked.pace)!)}</strong>
+                    </>
+                  )}
+                </>
+              ) : (
+                'Pace belum bisa dihitung. Isi target finish atau sinkronkan aktivitas lari.'
+              )}
+            </p>
+          )}
           <p className="mt-3 text-[14px] text-ws-text-muted">
             {picked
-              ? SESSION_HINT[picked]
-              : profile.available
+              ? KIND_HINT[picked.kind]
+              : plan
                 ? 'Hari tanpa sesi terjadwal, untuk pemulihan.'
-                : 'Atur ketersediaan latihan di Target & event untuk mengisi pola pekan.'}
+                : 'Atur target event dan hari latihan untuk mengisi rencana.'}
           </p>
-          <h3 className="mt-6 mb-2 text-[13px] font-semibold">Aktivitas dari Garmin</h3>
-          {done.length ? (
-            <ul className="divide-y divide-ws-border">
-              {done.map(item => (
-                <li key={item.garmin_activity_id} className="flex items-center justify-between gap-4 py-3 text-[14px]">
-                  <span className="min-w-0">
-                    <strong className="block truncate">{item.name ?? 'Aktivitas'}</strong>
-                    <small className="text-[12px] text-ws-text-muted">{formatStartedAt(item.started_at)}</small>
-                  </span>
-                  <span className="text-right font-heading font-extrabold">
-                    {formatDistance(item.distance_m)}
-                    <small className="block font-body text-[12px] font-medium text-ws-text-muted">
-                      {formatDuration(item.duration_s)}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Belum ada aktivitas.">
-              {garmin.connected
-                ? 'Belum ada rekaman Garmin di hari ini. Tekan Sinkronkan setelah selesai berlatih.'
-                : 'Hubungkan Garmin di Pengaturan agar aktivitasmu muncul di sini.'}
-            </EmptyState>
-          )}
         </Card>
         <Card>
           <Eyebrow>EVENT BERIKUTNYA</Eyebrow>
           <h2 className="font-heading text-[24px] font-extrabold tracking-[-0.03em]">
-            {profile.goal || 'Target pribadi'}
+            {profile.eventName || profile.goal || 'Belum ada event'}
           </h2>
           <p className="mt-1 text-[14px] text-ws-text-muted">
-            {profile.event ? dateLabel(profile.event) : 'Tanggal belum ditentukan'} · {profile.sport}
+            {profile.eventName && profile.goal ? `${profile.goal} · ` : ''}
+            {profile.event ? dateLabel(profile.event) : 'Tanggal belum ditentukan'}
+            {profile.goal && GOAL_KM[profile.goal] ? ` · ${km(GOAL_KM[profile.goal])}` : ''}
             {profile.finish && ` · target ${profile.finish}`}
           </p>
           <p className="mt-3 font-heading text-[28px] leading-none font-extrabold">
@@ -196,16 +350,108 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
           {left !== null && left > 7 && (
             <p className="mt-1 text-[13px] text-ws-text-muted">Sekitar {Math.floor(left / 7)} minggu lagi.</p>
           )}
-          <Link href={routes.targets} className={buttonClass('secondary', 'mt-5')}>
-            Atur target event
+          <Link
+            href={active ? `${routes.targets}?edit=${active.id}` : routes.targets}
+            className={buttonClass('secondary', 'mt-5')}
+          >
+            {active ? 'Ubah target' : 'Atur target event'}
           </Link>
-          <Note>Target tersimpan di browser ini.</Note>
         </Card>
       </div>
+
+      {plan && (
+        <Card className="mt-6">
+          <CardHead
+            title="Saran AI"
+            kicker={aiRecord ? `Disusun ${stamp.format(new Date(aiRecord.generatedAt))}` : 'Belum disusun'}
+            aside={aiRecord ? <Pill>AI aktif</Pill> : <Pill tone="neutral">Aturan sederhana</Pill>}
+          />
+          {aiRecord ? (
+            <>
+              <p className="text-[14px] leading-relaxed">{aiRecord.summary}</p>
+              {aiRecord.advice.length > 0 && (
+                <ul className="mt-3 list-disc pl-5 text-[14px] text-ws-text-muted">
+                  {aiRecord.advice.map(tip => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-[14px] text-ws-text-muted">
+              {aiKey ? (
+                'Tekan tombol di bawah agar AI menyempurnakan rencana ini.'
+              ) : (
+                <>
+                  Rencana ini memakai aturan sederhana. Tempel API key AI di{' '}
+                  <Link href={routes.settings} className="font-semibold underline underline-offset-4">
+                    Pengaturan
+                  </Link>{' '}
+                  agar AI ikut menyusunnya saat kamu menyimpan target.
+                </>
+              )}
+            </p>
+          )}
+          {aiKey && (
+            <form action={regenerateAiPlan} className="mt-4">
+              <button type="submit" className={buttonClass('secondary')}>
+                Susun ulang dengan AI
+              </button>
+            </form>
+          )}
+          <p className="mt-3 text-[12px] text-ws-text-muted">
+            AI hanya menyesuaikan jarak tiap pekan dalam batas aman (turun hingga 15%, naik hingga 10%) dan tidak
+            mengubah pace maupun hari event. Bukan saran medis.
+          </p>
+        </Card>
+      )}
+
+      {plan && (
+        <Card className="mt-6">
+          <CardHead
+            title="Rencana per pekan"
+            kicker={`${plan.weeks.length} dari ${plan.totalWeeks} pekan sampai event. Jarak dan pace dihitung dari targetmu dan larimu 4 pekan terakhir.`}
+          />
+          <div className={`${table.wrap} !mt-0`}>
+            <table className={table.table}>
+              <thead>
+                <tr>
+                  {['Pekan', 'Fase', 'Total', 'Long run', 'Sesi'].map(head => (
+                    <th key={head} scope="col" className={table.th}>
+                      {head}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {plan.weeks.map((w, i) => {
+                  const long = w.sessions.find(s => s.kind === 'long' || s.kind === 'race')
+                  return (
+                    <tr key={w.start}>
+                      <td className={table.td}>
+                        {dayNumber(w.start)} {monthOf(w.start).slice(0, 3)}
+                        {i === 0 && ' (ini)'}
+                      </td>
+                      <td className={table.td}>{PHASE_LABEL[w.phase]}</td>
+                      <td className={table.td}>{km(w.km)}</td>
+                      <td className={table.td}>{long ? km(long.km) : '—'}</td>
+                      <td className={table.td}>
+                        {w.sessions.map(s => `${DAYS[s.day]} ${km(s.km)}`).join(' · ')}
+                        {w.note && <small className="mt-1 block text-[12px] text-ws-text-muted">{w.note}</small>}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-4 text-[12px] leading-relaxed text-ws-text-muted">
+            Ini rencana berbasis aturan sederhana (naik bertahap, pekan pemulihan tiap 4 pekan, taper menjelang event),
+            bukan program dari pelatih dan bukan saran medis. Hentikan atau kurangi beban bila ada nyeri atau kelelahan
+            yang tidak biasa.
+          </p>
+        </Card>
+      )}
     </>
   )
-}
-
-function i18nDay(index: number, iso: string) {
-  return `${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][index]}, ${dayNumber(iso)} ${monthOf(iso)}`
 }

@@ -146,7 +146,8 @@ export function Badge({ children, className = '' }: { children: ReactNode; class
   )
 }
 
-const NOTICE = {
+export const NOTICE = {
+  success: 'border-[#bfdccb] bg-ws-success-background text-ws-success-text',
   warning: 'border-[#efdfbd] bg-ws-warning-background text-ws-warning-text',
   info: 'border-ws-border bg-ws-surface-subtle text-ws-text-muted',
   error: 'border-[#efc9c9] bg-ws-error-background text-ws-error',

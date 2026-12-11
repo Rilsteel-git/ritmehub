@@ -4,6 +4,8 @@ export type DemoProfile = {
   name: string
   sport: string
   goal: string
+  /** Name of the event, free text, or empty. */
+  eventName: string
   /** Event date, YYYY-MM-DD, or empty. */
   event: string
   /** Target finish hh:mm:ss, or empty. */
@@ -18,7 +20,15 @@ export type ChatMessage = { role: 'user' | 'assistant'; text: string }
 export type DemoState = { profile: DemoProfile; planned: boolean; questions: string[] }
 
 export const DEFAULT_DEMO_STATE: DemoState = {
-  profile: { name: 'Alex', sport: 'Lari', goal: 'Half marathon', event: '2027-03-14', finish: '', available: '' },
+  profile: {
+    name: 'Alex',
+    sport: 'Lari',
+    goal: 'Half marathon',
+    eventName: '',
+    event: '2027-03-14',
+    finish: '',
+    available: '',
+  },
   planned: false,
   questions: [],
 }
@@ -27,11 +37,18 @@ export const GOALS = ['5K', '10K', 'Half marathon', 'Marathon'] as const
 export const AVAILABLE_DAYS = [2, 3, 4, 5, 6] as const
 export const FINISH_PATTERN = /^\d{1,2}:[0-5]\d:[0-5]\d$/
 
-export type TargetInput = Pick<DemoProfile, 'goal' | 'event' | 'finish' | 'available'>
+export type TargetInput = Pick<DemoProfile, 'goal' | 'eventName' | 'event' | 'finish' | 'available'>
 
 /** Applies the target form; fields imported from Garmin (name, sport) are never overwritten. */
 export function applyTargets(profile: DemoProfile, input: TargetInput): DemoProfile {
-  return { ...profile, goal: input.goal, event: input.event, finish: input.finish.trim(), available: input.available }
+  return {
+    ...profile,
+    goal: input.goal,
+    eventName: input.eventName.trim(),
+    event: input.event,
+    finish: input.finish.trim(),
+    available: input.available,
+  }
 }
 
 export const MAX_MESSAGE = 1000

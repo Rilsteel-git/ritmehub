@@ -5,7 +5,10 @@ import { garminState, listDaily } from '@/features/garmin/state'
 import LiveDashboard from '@/features/workspace/components/LiveDashboard'
 import LegacyHashRedirect from '@/features/workspace/components/LegacyHashRedirect'
 import { routes } from '@/features/workspace/nav'
+import ReadinessCard from '@/features/workspace/components/ReadinessCard'
+import { todayIso } from '@/features/workspace/plan'
 import { requireWorkspace } from '@/features/workspace/server/guard'
+import { loadTodayPanel } from '@/features/workspace/server/today-data'
 
 export const metadata: Metadata = { title: 'Hari ini' }
 
@@ -22,7 +25,8 @@ export default async function DashboardPage() {
     )
   }
   const monday = weekStart(new Date())
-  const [daily, recent, thisWeek] = await Promise.all([
+  const [panel, daily, recent, thisWeek] = await Promise.all([
+    loadTodayPanel(todayIso()),
     listDaily(garmin.supabase, garmin.userId),
     listActivities(garmin.supabase, garmin.userId, 3),
     garmin.supabase
@@ -35,7 +39,12 @@ export default async function DashboardPage() {
   return (
     <>
       <LegacyHashRedirect />
-      <LiveDashboard daily={daily} recent={recent.data ?? []} thisWeek={thisWeek.data ?? []} />
+      <LiveDashboard
+        daily={daily}
+        recent={recent.data ?? []}
+        thisWeek={thisWeek.data ?? []}
+        readiness={panel && <ReadinessCard view={panel.view} paces={panel.paces} dateLabel={panel.dateLabel} />}
+      />
     </>
   )
 }

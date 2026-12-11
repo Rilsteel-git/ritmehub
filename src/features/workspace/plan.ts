@@ -47,3 +47,9 @@ export function daysUntil(event: string, today: string) {
   if (!Number.isFinite(target) || isoDay(target) !== event) return null
   return Math.round((target - Date.parse(`${today}T00:00:00Z`)) / DAY_MS)
 }
+
+/** Whether an ISO time is within the last `hours` hours of `now`. Invalid times are not recent. */
+export function isRecent(iso: string, hours: number, now = new Date()) {
+  const time = Date.parse(iso)
+  return Number.isFinite(time) && now.getTime() - time < hours * 3_600_000
+}

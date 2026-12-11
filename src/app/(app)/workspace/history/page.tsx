@@ -1,10 +1,13 @@
 import type { Metadata } from 'next'
 import ActivityTable from '@/features/activities/components/ActivityTable'
 import { garminState } from '@/features/garmin/state'
+import LoadChart from '@/features/workspace/components/LoadChart'
 import HistoryFilter from '@/features/workspace/components/HistoryFilter'
 import { Card, CardHead, EmptyState, Note, Notice, PageIntro } from '@/features/workspace/components/ui'
 import { parseHistoryQuery } from '@/features/workspace/history'
 import { routes } from '@/features/workspace/nav'
+import { todayIso } from '@/features/workspace/plan'
+import { weeklyLoad } from '@/features/workspace/readiness'
 import { fmtPace } from '@/features/workspace/run-stats'
 import { requireWorkspace } from '@/features/workspace/server/guard'
 
@@ -19,7 +22,7 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
     ? ((
         await garmin.supabase
           .from('activities')
-          .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,avg_hr')
+          .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,avg_hr,rpe')
           .eq('user_id', garmin.userId)
           .gte('started_at', `${bounds.from}T00:00:00+07:00`)
           .lt(
@@ -27,6 +30,18 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
             `${new Date(Date.parse(`${bounds.to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)}T00:00:00+07:00`,
           )
           .order('started_at', { ascending: false })
+      ).data ?? [])
+    : []
+  // The load chart always looks at the last four weeks, whatever range the filter shows.
+  const today = todayIso()
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10)
+  const recent = garmin.connected
+    ? ((
+        await garmin.supabase
+          .from('activities')
+          .select('started_at,duration_s,rpe')
+          .eq('user_id', garmin.userId)
+          .gte('started_at', `${since}T00:00:00+07:00`)
       ).data ?? [])
     : []
   const realMeters = real.reduce((sum, item) => sum + (Number(item.distance_m) || 0), 0)
@@ -40,6 +55,11 @@ export default async function HistoryPage({ searchParams }: PageProps<'/workspac
         title="Lihat progres dari waktu ke waktu."
         description="Pilih tanggal dan periode, lalu buka sesi untuk melihat analisis lengkap."
       />
+      {garmin.connected && (
+        <div className="mb-6">
+          <LoadChart load={weeklyLoad(recent, today)} />
+        </div>
+      )}
       {error && <Notice tone="error">{error} Menampilkan periode bawaan.</Notice>}
 
       <Card>
