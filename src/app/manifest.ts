@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next'
 /** Makes Ritme installable. The icons are drawn by /pwa-icon, so there are no image files to keep in step. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Ritme Assistant',
+    name: 'Personal Assistant',
     short_name: 'Ritme',
     description: 'Asisten pribadi untuk memahami aktivitas dan pemulihan olahraga.',
     lang: 'id',
