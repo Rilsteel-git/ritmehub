@@ -24,7 +24,8 @@ export type Call = (
     | 'mcp_checkins'
     | 'mcp_save_checkin'
     | 'mcp_save_goal'
-    | 'mcp_update_goal',
+    | 'mcp_update_goal'
+    | 'mcp_import_activities',
   args: Record<string, unknown>,
 ) => Promise<unknown[]>
 
@@ -320,6 +321,45 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
         p_available_days: trainingDaysPerWeek ?? null,
       })
       return text({ target: targetOut(out[0]) })
+    },
+  )
+
+  server.registerTool(
+    'ritme_import_activities',
+    {
+      description:
+        'Imports past activities (for example a Strava history) in batches of up to 500. Only adds: an activity already imported, or one that matches a Garmin activity, is skipped. Needs a write token.',
+      inputSchema: {
+        activities: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(64).describe('The activity id in the source app, e.g. the Strava id'),
+              name: z.string().max(200).optional(),
+              sport: z.string().max(40).optional().describe('For example Run, Ride, Walk'),
+              startedAt: z.string().datetime({ offset: true }).describe('ISO 8601 start time with offset'),
+              distanceM: z.number().min(0).max(1_000_000),
+              durationS: z.number().min(0).max(1_000_000).describe('Moving time in seconds'),
+              avgHr: z.number().int().min(30).max(250).optional(),
+            }),
+          )
+          .min(1)
+          .max(500),
+      },
+      annotations: writes,
+    },
+    async ({ activities }) => {
+      const out = await rows<{ imported: number; skipped: number }>('mcp_import_activities', {
+        p_items: activities.map(a => ({
+          id: a.id,
+          name: a.name ?? null,
+          sport: a.sport ?? null,
+          started_at: a.startedAt,
+          distance_m: a.distanceM,
+          duration_s: a.durationS,
+          avg_hr: a.avgHr ?? null,
+        })),
+      })
+      return text({ received: activities.length, imported: out[0]?.imported ?? 0, skipped: out[0]?.skipped ?? 0 })
     },
   )
 
