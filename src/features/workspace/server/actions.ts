@@ -272,25 +272,3 @@ export async function saveCheckinAction(status: string) {
   revalidatePath(routes.dashboard)
   return saved
 }
-
-/** Saves how hard a run felt (RPE 1 to 10) on one of the owner's activities; RLS limits the update to their own rows. */
-export async function saveRpeAction(form: FormData) {
-  await requireWorkspace(routes.activities)
-  const id = text(form, 'activity')
-  const rpe = Number(text(form, 'rpe'))
-  if (!id || !Number.isInteger(rpe) || rpe < 1 || rpe > 10 || !isSupabaseConfigured()) redirect(routes.activities)
-  const session = await ownerSession()
-  if (session.ok) {
-    const { error } = await session.supabase
-      .from('activities')
-      .update({ rpe })
-      .eq('user_id', session.user.id)
-      .eq('garmin_activity_id', id)
-    if (error) console.error('RPE save failed:', error.message)
-  }
-  revalidatePath(routes.activities)
-  revalidatePath(routes.history)
-  revalidatePath(routes.plan)
-  revalidatePath(routes.dashboard)
-  redirect(routes.activities)
-}

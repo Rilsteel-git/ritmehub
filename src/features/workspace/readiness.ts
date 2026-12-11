@@ -39,11 +39,25 @@ export type DailyInput = {
 export type LoadInput = {
   started_at: string | null
   duration_s: number | string | null
-  /** Self-reported effort 1 to 10 (session-RPE). Missing means "moderate", RPE 5. */
+  /** Effort 1 to 10 typed in by hand (session-RPE). Wins over the estimate when present. */
   rpe?: number | null
+  /** The watch's aerobic training stress, 0 to 5. Estimates the effort when no RPE was typed. */
+  aerobic_stress?: number | null
 }
-/** RPE assumed when none was entered; load units are minutes at this effort, so no-RPE data reads as plain minutes. */
+/** RPE assumed when nothing is known; load units are minutes at this effort, so such data reads as plain minutes. */
 export const DEFAULT_RPE = 5
+
+/**
+ * How hard a session was, 1 to 10, without asking the runner: a typed RPE if there is one, otherwise the watch's aerobic
+ * training stress (0 to 5) scaled by 2.2, a rule of thumb rather than a measurement (2.8 reads as 6, 3.4 as 7). Null when
+ * neither exists, so callers can tell "estimated" from "assumed moderate".
+ */
+export function estimateEffort(a: Pick<LoadInput, 'rpe' | 'aerobic_stress'>): number | null {
+  const rpe = Number(a.rpe)
+  if (rpe >= 1 && rpe <= 10) return rpe
+  const stress = Number(a.aerobic_stress)
+  return stress > 0 ? Math.min(10, Math.max(1, Math.round(stress * 2.2))) : null
+}
 
 export type Symptom = 'sehat' | 'lemas' | 'demam' | 'sakit'
 export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery' | 'stress'
@@ -71,8 +85,7 @@ export function loadByDay(activities: LoadInput[]): Map<string, number> {
     const time = a.started_at ? Date.parse(a.started_at) : NaN
     const seconds = Number(a.duration_s)
     if (!Number.isFinite(time) || !(seconds > 0)) continue
-    const rpe = Number(a.rpe)
-    const effort = rpe >= 1 && rpe <= 10 ? rpe : DEFAULT_RPE
+    const effort = estimateEffort(a) ?? DEFAULT_RPE
     const day = new Date(time + 7 * 3_600_000).toISOString().slice(0, 10)
     map.set(day, (map.get(day) ?? 0) + (seconds / 60) * (effort / DEFAULT_RPE))
   }
@@ -88,7 +101,7 @@ export function weeklyLoad(activities: LoadInput[], today: string) {
     return Math.round(total)
   })
   const dated = activities.filter(a => Number(a.duration_s) > 0)
-  const rated = dated.filter(a => Number(a.rpe) >= 1).length
+  const rated = dated.filter(a => estimateEffort(a) !== null).length
   const average = weeks.reduce((s, w) => s + w, 0) / 4
   return {
     weeks,
@@ -255,7 +268,7 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         [2, 0],
       ]),
       weight: WEIGHT.load,
-      detail: `pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan${activities.some(a => Number(a.rpe) >= 1) ? '' : ' (durasi saja, belum ada RPE)'}`,
+      detail: `pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan${activities.some(a => estimateEffort(a) !== null) ? '' : ' (durasi saja, belum ada data usaha)'}`,
     })
   }
 

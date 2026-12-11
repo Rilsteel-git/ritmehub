@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import type { ActivityTableRow } from '@/features/activities/components/RpeForm'
+import type { ActivityTableRow } from '@/features/activities/types'
 import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '@/features/activities/format'
 import { weekDistances } from '@/features/activities/week'
 import { formatDay, formatNumber, formatSpan, latestWith } from '@/features/garmin/format'

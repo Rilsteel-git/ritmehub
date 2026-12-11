@@ -20,6 +20,7 @@ export type ActivityRow = {
   distance_m: number | string | null
   duration_s: number | string | null
   rpe: number | null
+  aerobic_stress: number | null
 }
 
 /** Garmin side of the plan: connection, last sync, wellness days and the last five weeks of activities. */
@@ -35,7 +36,7 @@ export async function loadPlanData(session: OwnerOk, today: string) {
   const [rows, daily, lastSync] = await Promise.all([
     session.supabase
       .from('activities')
-      .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,rpe')
+      .select('garmin_activity_id,name,sport,started_at,distance_m,duration_s,rpe,aerobic_stress')
       .eq('user_id', session.user.id)
       .gte('started_at', `${since}T00:00:00+07:00`)
       .order('started_at', { ascending: false }),

@@ -3,7 +3,7 @@ import { Eyebrow, Icon, Pill } from './ui'
 
 const LABELS = ['3 pekan lalu', '2 pekan lalu', 'Pekan lalu', '7 hari terakhir']
 
-/** Four 7-day training-load blocks against their average. Load is minutes weighted by RPE; without RPE it is minutes. */
+/** Four 7-day training-load blocks against their average. Load is minutes weighted by effort (RPE, or the watch's aerobic stress); without either it is minutes. */
 export default function LoadChart({ load }: { load: ReturnType<typeof weeklyLoad> }) {
   const { weeks, average, ratio, rated, total } = load
   if (total === 0) {
@@ -15,8 +15,8 @@ export default function LoadChart({ load }: { load: ReturnType<typeof weeklyLoad
         <Icon name="activity" className="mt-0.5 size-4 shrink-0" />
         <span>
           <strong className="block text-ws-text">Beban latihan belum bisa ditampilkan</strong>
-          Grafik 7 hari vs rata-rata 4 pekan muncul setelah ada aktivitas lari dari 4 pekan terakhir. Sinkronkan Garmin,
-          lalu isi RPE tiap lari di halaman Aktivitas.
+          Grafik 7 hari vs rata-rata 4 pekan muncul setelah ada aktivitas lari dari 4 pekan terakhir. Sinkronkan datamu
+          untuk mengisinya.
         </span>
       </section>
     )
@@ -88,12 +88,13 @@ export default function LoadChart({ load }: { load: ReturnType<typeof weeklyLoad
       </div>
 
       <p className="mt-4 text-[12px] leading-relaxed text-ws-text-muted">
-        Satuan beban: menit latihan dikali tingkat usaha (RPE ÷ 5), jadi 1 unit setara 1 menit usaha sedang.{' '}
+        Satuan beban: menit latihan dikali tingkat usaha (skala 1 sampai 10, dibagi 5), jadi 1 unit setara 1 menit usaha
+        sedang.{' '}
         {total === 0
           ? 'Belum ada aktivitas 4 pekan terakhir.'
           : rated === 0
-            ? 'Belum ada RPE yang diisi, jadi beban dihitung dari durasi saja. Isi RPE setelah lari di halaman Aktivitas.'
-            : `${rated} dari ${total} aktivitas punya RPE; sisanya dihitung sebagai usaha sedang (5).`}{' '}
+            ? 'Belum ada data usaha dari jam, jadi beban dihitung dari durasi saja.'
+            : `Usaha diperkirakan dari data jam untuk ${rated} dari ${total} aktivitas; sisanya dihitung sebagai usaha sedang (5).`}{' '}
         Rasio 0,8 sampai 1,3 dianggap seimbang. Ini perkiraan, bukan angka Training Load Garmin.
       </p>
     </section>
