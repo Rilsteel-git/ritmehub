@@ -1,9 +1,9 @@
-import { saveCheckinAction } from '../server/actions'
 import { durationMinutes, formatDuration, KIND_LABEL } from '../session-info'
 import type { Band, Symptom } from '../readiness'
 import type { TodayView } from '../today'
 import { formatPaceRange, type Paces } from '../training-plan'
 import { ReadinessDial } from './art'
+import CheckinControl from './CheckinControl'
 import { Eyebrow, Icon, Pill } from './ui'
 
 type Headline = readonly [string, string]
@@ -13,12 +13,6 @@ const BAND: Record<Band, { head: Headline; line: string }> = {
   rendah: { head: ['Kesiapan', 'rendah.'], line: 'Pilih sesi yang lebih ringan dan jaga napas tetap santai.' },
   'sangat-rendah': { head: ['Perlu', 'pulih.'], line: 'Tubuhmu butuh istirahat. Jangan memaksa hari ini.' },
 }
-const SYMPTOMS: { value: Symptom; label: string }[] = [
-  { value: 'sehat', label: 'Sehat' },
-  { value: 'lemas', label: 'Lemas' },
-  { value: 'demam', label: 'Demam' },
-  { value: 'sakit', label: 'Sakit' },
-]
 const SYMPTOM_LABEL: Record<Symptom, string> = { sehat: 'Sehat', lemas: 'Lemas', demam: 'Demam', sakit: 'Sakit' }
 const bar = (score: number) => (score >= 70 ? 'bg-[#9cc4b1]' : score >= 50 ? 'bg-[#e6b84f]' : 'bg-ws-accent')
 const km = (n: number) => `${n.toFixed(1).replace(/\.0$/, '').replace('.', ',')} km`
@@ -43,12 +37,10 @@ function Stat({ label, value, className = '' }: { label: string; value: string; 
 export default function ReadinessPanel({
   view,
   paces,
-  back,
   dateLabel,
 }: {
   view: TodayView
   paces: Paces | null
-  back: string
   dateLabel: string
 }) {
   const { ready, symptom, planned, advice, recovery, mode, ranKm } = view
@@ -223,25 +215,7 @@ export default function ReadinessPanel({
           </p>
         )}
 
-        {mode === 'today' && (
-          <form action={saveCheckinAction} className="mt-5 border-t border-ws-border pt-5">
-            <input type="hidden" name="back" value={back} />
-            <span className="mb-2.5 block text-[14px] font-semibold">Bagaimana badanmu hari ini?</span>
-            <span className="grid grid-cols-4 gap-1 rounded-2xl bg-ws-surface-subtle p-1">
-              {SYMPTOMS.map(item => (
-                <button
-                  key={item.value}
-                  name="status"
-                  value={item.value}
-                  aria-pressed={symptom === item.value}
-                  className="min-h-11 rounded-xl px-1 text-[14px] font-semibold text-ws-text-muted transition-colors hover:text-ws-text aria-pressed:bg-ws-primary aria-pressed:text-white"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </span>
-          </form>
-        )}
+        {mode === 'today' && <CheckinControl day={view.day} saved={symptom} />}
 
         <small className="mt-5 block text-[12px] leading-relaxed text-ws-text-muted">
           Aturan sederhana dari tidur, HRV, denyut istirahat, stres, Body Battery, dan beban latihanmu dibanding

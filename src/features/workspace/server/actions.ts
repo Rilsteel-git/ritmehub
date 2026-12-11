@@ -261,17 +261,16 @@ export async function syncGarmin(): Promise<SyncResult> {
 }
 
 /** One-tap symptom check-in for today. The day is always today in Jakarta time, never taken from the form. */
-export async function saveCheckinAction(form: FormData) {
+export async function saveCheckinAction(status: string) {
   await requireWorkspace(routes.plan)
-  const status = text(form, 'status')
-  // Only the pages that show the check-in may be returned to.
-  const back = text(form, 'back') === routes.dashboard ? routes.dashboard : routes.plan
-  if (!isSymptom(status) || !isSupabaseConfigured()) redirect(back)
+  if (!isSymptom(status) || !isSupabaseConfigured()) return false
   const session = await ownerSession()
-  if (session.ok) await saveCheckin(session.supabase, session.user.id, todayIso(), status)
+  if (!session.ok) return false
+  const saved = await saveCheckin(session.supabase, session.user.id, todayIso(), status)
+  // No redirect: the page refreshes in place and the client keeps its own optimistic choice meanwhile.
   revalidatePath(routes.plan)
   revalidatePath(routes.dashboard)
-  redirect(back)
+  return saved
 }
 
 /** Saves how hard a run felt (RPE 1 to 10) on one of the owner's activities; RLS limits the update to their own rows. */
