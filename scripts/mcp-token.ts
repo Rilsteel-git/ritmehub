@@ -41,4 +41,6 @@ const write = process.argv.includes('--write')
 console.log(
   `insert into public.mcp_tokens (user_id, token_hash${write ? ', can_write' : ''}) values ('${owner}', '${hash}'${write ? ', true' : ''});`,
 )
-console.log(write ? 'This token can write (check-in, targets).' : 'This token is read only. Use --write to allow writes.')
+console.log(
+  write ? 'This token can write (check-in, targets).' : 'This token is read only. Use --write to allow writes.',
+)
