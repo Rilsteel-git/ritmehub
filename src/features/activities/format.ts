@@ -20,6 +20,19 @@ export function formatDuration(seconds: number | string | null) {
   return seconds != null ? `${Math.round(Number(seconds) / 60)} menit` : EMPTY
 }
 
+/** Sports where pace (min per km) is the usual measure; for rides or swims it would mislead. */
+const PACE_SPORT = /run|walk|hike/i
+
+/** Average pace as m:ss /km from distance and (moving) time; "—" when it cannot be computed. */
+export function formatPace(meters: number | string | null, seconds: number | string | null, sport?: string | null) {
+  if (sport && !PACE_SPORT.test(sport)) return EMPTY
+  const distance = meters != null ? Number(meters) : NaN
+  const time = seconds != null ? Number(seconds) : NaN
+  if (!Number.isFinite(distance) || !Number.isFinite(time) || distance <= 0 || time <= 0) return EMPTY
+  const perKm = Math.round(time / (distance / 1000))
+  return `${Math.floor(perKm / 60)}:${String(perKm % 60).padStart(2, '0')} /km`
+}
+
 export function formatHeartRate(bpm: number | null) {
   return bpm != null ? `${bpm} bpm` : EMPTY
 }
