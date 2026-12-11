@@ -4,6 +4,7 @@ import { formatDistance } from '@/features/activities/format'
 import { ownerSession } from '@/features/auth/owner-session'
 import DismissibleNotice from '@/features/workspace/components/DismissibleNotice'
 import PlanTabs from '@/features/workspace/components/PlanTabs'
+import ScrollToCurrent from '@/features/workspace/components/ScrollToCurrent'
 import Toast from '@/features/workspace/components/Toast'
 import {
   buttonClass,
@@ -258,7 +259,11 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
         </>
       )}
 
-      <nav aria-label="Hari dalam pekan" className="my-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
+      <nav
+        aria-label="Hari dalam pekan"
+        className="my-6 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 xl:grid-cols-7 [&::-webkit-scrollbar]:hidden"
+      >
+        <ScrollToCurrent />
         {dates.map((date, i) => {
           const planned = sessionAt(i)
           const sessions = byDay.get(date) ?? []
@@ -269,7 +274,7 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
               href={`${routes.plan}?day=${i + 1}`}
               scroll={false}
               aria-current={i === selected ? 'date' : undefined}
-              className="min-h-[150px] rounded-2xl border border-ws-border bg-ws-surface px-3 py-4 shadow-card hover:border-[#91ac9e] aria-[current=date]:border-2 aria-[current=date]:border-ws-green aria-[current=date]:bg-ws-success-background aria-[current=date]:px-[11px] aria-[current=date]:py-[15px]"
+              className="min-h-[150px] w-[148px] shrink-0 snap-start rounded-2xl border border-ws-border bg-ws-surface px-3 py-4 shadow-card sm:w-auto hover:border-[#91ac9e] aria-[current=date]:border-2 aria-[current=date]:border-ws-green aria-[current=date]:bg-ws-success-background aria-[current=date]:px-[11px] aria-[current=date]:py-[15px]"
             >
               <small className="font-mono text-[11px] font-medium uppercase">
                 {DAYS[i]}
@@ -292,7 +297,6 @@ export default async function PlanPage({ searchParams }: PageProps<'/workspace/p
       <ReadinessPanel
         view={todayView}
         paces={plan?.paces ?? null}
-        back={routes.plan}
         dateLabel={`${DAY_NAMES[selected]}, ${dayNumber(dates[selected])} ${monthOf(dates[selected])}`}
       />
 
