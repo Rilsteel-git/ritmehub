@@ -10,7 +10,7 @@ const FADE_MS = 350
 export const splashGuard = `try{if(sessionStorage.getItem('${SEEN_KEY}'))document.documentElement.dataset.splash='seen'}catch(e){}`
 
 /**
- * Launch screen for the installed app: rounded "r." logo, the Ritme wordmark with an orange dot under it, then
+ * Launch screen for the installed app: rounded "r." logo, the Ritme wordmark with an orange dot after it, then
  * "Ritme Assistant". It is rendered by the server and shown by CSS only in standalone mode (see app.css), so there is no
  * flash of the page behind it and nothing appears in a normal browser tab. It shows once per launch, then fades out.
  */
@@ -36,8 +36,10 @@ export default function SplashScreen() {
       <div className="grid size-24 place-items-center rounded-[28px] bg-orange font-heading text-[56px] leading-none font-extrabold tracking-[-0.06em] text-ink shadow-[0_18px_40px_-18px_rgba(252,96,47,0.7)]">
         r.
       </div>
-      <p className="mt-7 font-heading text-[34px] leading-none font-extrabold tracking-[-0.045em] text-ink">Ritme</p>
-      <span className="mt-3 block size-2.5 rounded-full bg-orange" />
+      <p className="mt-7 flex items-baseline font-heading text-[34px] leading-none font-extrabold tracking-[-0.045em] text-ink">
+        Ritme
+        <span className="ml-1 block size-2.5 rounded-full bg-orange" />
+      </p>
       <p className="mt-5 text-[13px] font-medium tracking-[0.14em] text-muted uppercase">Ritme Assistant</p>
     </div>
   )
