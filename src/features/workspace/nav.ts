@@ -16,7 +16,8 @@ export const routes = {
 
 export const NAV_ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: routes.dashboard, label: 'Hari ini', icon: 'home' },
-  { href: routes.run, label: 'Analisis lari', icon: 'activity' },
+  // Phase 2: per-kilometer run analysis. The page is only a placeholder until split data is stored, so it stays out of the menu.
+  // { href: routes.run, label: 'Analisis lari', icon: 'activity' },
   { href: routes.history, label: 'Riwayat latihan', icon: 'history' },
   { href: routes.plan, label: 'Rencana latihan', icon: 'calendar' },
   { href: routes.coach, label: 'Coach pribadi', icon: 'spark' },
