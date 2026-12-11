@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import type { ActivityTableRow } from '@/features/activities/components/ActivityTable'
+import type { ActivityTableRow } from '@/features/activities/types'
 import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '@/features/activities/format'
 import { weekDistances } from '@/features/activities/week'
 import { formatDay, formatNumber, formatSpan, latestWith } from '@/features/garmin/format'
@@ -116,11 +116,13 @@ export default function LiveDashboard({
             </div>
             <RouteArt />
           </div>
+          {/* Phase 2: the personal coach page is hidden from the menu, so its entry button waits too.
           <div>
             <Link href={routes.coach} className={buttonClass('accent')}>
               Buka coach pribadi <Icon name="spark" className="size-4" />
             </Link>
           </div>
+          */}
         </section>
 
         {readiness ?? (
@@ -171,7 +173,7 @@ export default function LiveDashboard({
             title="Konsistensi minggu ini"
             kicker={`${range} · jarak per hari`}
             aside={
-              <Link href={routes.history} className={`text-[13px] ${textLink}`}>
+              <Link href={routes.activities} className={`text-[13px] ${textLink}`}>
                 Lihat riwayat
               </Link>
             }
@@ -241,7 +243,7 @@ export default function LiveDashboard({
               Sesi latihan muncul di sini setelah kamu merekamnya dan menekan Sinkronkan.
             </EmptyState>
           )}
-          <Link href={routes.history} className={buttonClass('secondary', 'mt-4')}>
+          <Link href={routes.activities} className={buttonClass('secondary', 'mt-4')}>
             Buka riwayat latihan
           </Link>
         </Card>

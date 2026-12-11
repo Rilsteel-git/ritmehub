@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  estimateEffort,
   loadByDay,
   weeklyLoad,
   adjustSession,
@@ -176,6 +177,17 @@ test('session-RPE load: a hard session weighs more than an easy one of the same 
   const hard = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600, rpe: 8 }])
   assert.equal(Math.round(easy.get('2026-12-08')!), 36)
   assert.equal(Math.round(hard.get('2026-12-08')!), 96)
+})
+
+test('effort is estimated from aerobic stress when no RPE was typed, and a typed RPE wins', () => {
+  assert.equal(estimateEffort({ aerobic_stress: 2.8 }), 6)
+  assert.equal(estimateEffort({ aerobic_stress: 3.6 }), 8)
+  assert.equal(estimateEffort({ aerobic_stress: 9 }), 10)
+  assert.equal(estimateEffort({ rpe: 4, aerobic_stress: 3.6 }), 4)
+  assert.equal(estimateEffort({}), null)
+  assert.equal(estimateEffort({ aerobic_stress: 0 }), null)
+  const load = loadByDay([{ started_at: '2026-12-08T00:00:00Z', duration_s: 3600, aerobic_stress: 3.6 }])
+  assert.equal(Math.round(load.get('2026-12-08')!), 96)
 })
 
 test('without RPE the load falls back to plain minutes (RPE 5)', () => {
