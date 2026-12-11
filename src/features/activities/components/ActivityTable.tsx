@@ -1,7 +1,7 @@
 import type { Activity } from '@/types/database'
 import { saveRpeAction } from '@/features/workspace/server/actions'
 import { table } from '@/features/workspace/components/ui'
-import { formatDistance, formatDuration, formatHeartRate, formatStartedAt } from '../format'
+import { formatDistance, formatDuration, formatHeartRate, formatPace, formatStartedAt } from '../format'
 
 export type ActivityTableRow = Pick<
   Activity,
@@ -57,11 +57,13 @@ export default function ActivityTable({
       <table className={table.table}>
         <thead>
           <tr>
-            {['Aktivitas', 'Olahraga', 'Waktu', 'Jarak', 'Durasi', 'HR', 'RPE'].map(head => (
-              <th key={head} scope="col" className={table.th}>
-                {head}
-              </th>
-            ))}
+            {['Aktivitas', 'Olahraga', 'Waktu', 'Jarak', 'Durasi', 'Pace rata-rata', 'HR rata-rata', 'RPE'].map(
+              head => (
+                <th key={head} scope="col" className={table.th}>
+                  {head}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
@@ -72,6 +74,7 @@ export default function ActivityTable({
               <td className={table.td}>{formatStartedAt(item.started_at)}</td>
               <td className={table.td}>{formatDistance(item.distance_m)}</td>
               <td className={table.td}>{formatDuration(item.duration_s)}</td>
+              <td className={table.td}>{formatPace(item.distance_m, item.duration_s, item.sport)}</td>
               <td className={table.td}>{formatHeartRate(item.avg_hr)}</td>
               <td className={table.td}>
                 {editableRpe ? <RpeForm id={item.garmin_activity_id} value={item.rpe} /> : (item.rpe ?? '—')}
