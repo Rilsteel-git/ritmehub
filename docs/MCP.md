@@ -1,6 +1,6 @@
 # MCP lokal untuk data Ritme
 
-Server MCP yang berjalan **hanya di komputermu** (stdio, tanpa alamat publik). Claude bisa membaca ringkasan data Ritme: tidur, HRV, denyut istirahat, Body Battery, aktivitas, kesiapan, dan rencana. **Hanya baca**: tidak ada yang bisa ditulis atau dihapus, dan tidak ada data mentah Garmin, key Garmin, atau key AI.
+Server MCP yang berjalan **hanya di komputermu** (stdio, tanpa alamat publik). Claude bisa membaca ringkasan data Ritme: tidur, HRV, denyut istirahat, Body Battery, aktivitas, kesiapan, dan rencana. Secara bawaan **hanya baca**. Token yang dibuat dengan `--write` juga bisa menyimpan check-in dan target. Tidak ada tool yang menghapus data, dan tidak ada data mentah Garmin, key Garmin, atau key AI.
 
 ## Tool
 
@@ -11,6 +11,14 @@ Server MCP yang berjalan **hanya di komputermu** (stdio, tanpa alamat publik). C
 | `ritme_activities` | Aktivitas terbaru: jarak, durasi, detak rata-rata |
 | `ritme_plan` | Target aktif dan rencana beberapa pekan ke depan |
 
+Tool tulis (hanya jalan dengan token `--write`):
+
+| Tool | Isi |
+| --- | --- |
+| `ritme_save_checkin` | Simpan check-in gejala (sehat, lemas, demam, sakit) untuk hari ini atau sampai 30 hari ke belakang |
+| `ritme_set_target` | Buat target aktif baru; target lama dipindah ke riwayat, tidak dihapus |
+| `ritme_update_target` | Ubah nama event, tanggal, waktu target, atau hari latihan pada target aktif |
+
 Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
 
 ## Memasang
@@ -18,7 +26,8 @@ Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
 1. Buat token (disimpan di `.env.mcp`, tidak ditampilkan dan tidak ikut git):
 
    ```powershell
-   npm run mcp:token
+   npm run mcp:token            # hanya baca
+   npm run mcp:token -- --write # boleh menulis
    ```
 
 2. Skrip mencetak satu perintah `insert into public.mcp_tokens ...` berisi **hash** token. Jalankan di database proyek yang sama dengan `.env.local`. Hash itu bukan rahasia; tokennya sendiri hanya ada di `.env.mcp`.
@@ -35,7 +44,7 @@ Kesiapan adalah perkiraan Ritme, bukan skor Training Readiness Garmin.
 
 ## Keamanan
 
-- Database hanya menyimpan hash token. Fungsi `mcp_daily`, `mcp_activities`, dan `mcp_goals` memeriksa hash, hanya mengembalikan baris milik pemilik token, dan tidak bisa menulis.
+- Database hanya menyimpan hash token. Fungsi `mcp_*` memeriksa hash dan hanya menyentuh baris milik pemilik token. Fungsi baca tidak bisa menulis. Fungsi tulis (`mcp_save_checkin`, `mcp_save_goal`, `mcp_update_goal`) juga memeriksa kolom `can_write`, memvalidasi semua nilai, dan tidak bisa menghapus data. Token lama tetap hanya baca.
 - Tidak memakai service role key. Yang dipakai hanya publishable key dan token.
 - Data yang dibaca Claude lewat MCP masuk ke percakapan, jadi perlakukan seperti data kesehatan pribadi.
-- Migrasi `0010_mcp_read_access.sql` dan `0012_mcp_checkins.sql` sudah ada di staging. Untuk production perlu persetujuan terpisah.
+- Migrasi `0010_mcp_read_access.sql` dan `0012_mcp_checkins.sql` sudah ada di staging. `0014_mcp_write_access.sql` baru; untuk production perlu persetujuan terpisah.

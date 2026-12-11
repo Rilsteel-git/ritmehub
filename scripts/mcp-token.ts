@@ -1,6 +1,7 @@
 /*
  * Makes the token for the local Ritme MCP server. The token is written to .env.mcp (git-ignored) and is never printed;
  * only its SHA-256 hash and the SQL that registers it are. Run: npm run mcp:token
+ * Pass --write to allow the write tools (check-in, set/update target); without it the token is read only.
  * Re-running refuses to overwrite an existing token; pass --rotate to replace it (then revoke the old hash).
  */
 import { createHash, randomBytes } from 'node:crypto'
@@ -36,4 +37,10 @@ writeFileSync(target, `RITME_SUPABASE_URL=${url}\nRITME_SUPABASE_KEY=${key}\nRIT
 })
 const hash = createHash('sha256').update(token).digest('hex')
 console.log('Token saved to .env.mcp (not shown). Register its hash in the database:')
-console.log(`insert into public.mcp_tokens (user_id, token_hash) values ('${owner}', '${hash}');`)
+const write = process.argv.includes('--write')
+console.log(
+  `insert into public.mcp_tokens (user_id, token_hash${write ? ', can_write' : ''}) values ('${owner}', '${hash}'${write ? ', true' : ''});`,
+)
+console.log(
+  write ? 'This token can write (check-in, targets).' : 'This token is read only. Use --write to allow writes.',
+)
