@@ -20,6 +20,7 @@ export type DailyRow = {
   hrv_status: string | null
   body_battery_high: number | null
   body_battery_low: number | null
+  body_battery_latest: number | null
   body_battery_charged: number | null
   body_battery_drained: number | null
   raw: Json
@@ -75,6 +76,7 @@ const empty = (userId: string, day: string): DailyRow => ({
   hrv_status: null,
   body_battery_high: null,
   body_battery_low: null,
+  body_battery_latest: null,
   body_battery_charged: null,
   body_battery_drained: null,
   raw: {},
@@ -149,6 +151,8 @@ export function mapDaily(userId: string, sources: DailySources): DailyRow[] {
     if (levels.length) {
       target.body_battery_high = Math.max(...levels)
       target.body_battery_low = Math.min(...levels)
+      // The values arrive oldest first, so the last one is the reading the watch shows now.
+      target.body_battery_latest = levels[levels.length - 1]
     }
     target.body_battery_charged = int(data.charged)
     target.body_battery_drained = int(data.drained)
@@ -158,6 +162,7 @@ export function mapDaily(userId: string, sources: DailySources): DailyRow[] {
       drained: int(data.drained),
       high: target.body_battery_high,
       low: target.body_battery_low,
+      latest: target.body_battery_latest,
     })
   }
 

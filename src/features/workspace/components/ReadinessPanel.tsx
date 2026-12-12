@@ -132,10 +132,13 @@ export default function ReadinessPanel({
               <li key={c.key} className="min-w-0 rounded-2xl bg-white/[.06] px-3.5 py-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] text-white/60">{c.label}</span>
-                  <strong className="font-heading text-[18px] tabular-nums">{Math.round(c.score)}</strong>
+                  <strong className="font-heading text-[18px] tabular-nums">
+                    {c.value}
+                    <span className="ml-0.5 text-[10px] font-medium text-white/45">/100</span>
+                  </strong>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                  <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${Math.round(c.score)}%` }} />
+                  <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${c.value}%` }} />
                 </div>
                 <small className="mt-1.5 block text-[12px] leading-snug text-white/55">{c.detail}</small>
               </li>
