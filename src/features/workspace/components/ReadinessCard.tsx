@@ -1,6 +1,8 @@
 import type { Band } from '../readiness'
 import type { TodayView } from '../today'
 import { ReadinessDial } from './art'
+import ReadinessNote from './ReadinessNote'
+import ReadinessRows, { HowItWorks } from './ReadinessRows'
 import { Eyebrow, Icon, Pill } from './ui'
 
 const BAND: Record<Band, { head: string; accent: string; line: string; tone: 'success' | 'warning' | 'error' }> = {
@@ -14,7 +16,6 @@ const BAND: Record<Band, { head: string; accent: string; line: string; tone: 'su
   },
   'sangat-rendah': { head: 'Perlu', accent: 'pulih.', line: 'Tubuhmu butuh istirahat. Jangan memaksa.', tone: 'error' },
 }
-const bar = (score: number) => (score >= 70 ? 'bg-ws-green' : score >= 50 ? 'bg-[#d6a23c]' : 'bg-ws-accent')
 
 /**
  * Compact light readiness card for the Today and History pages (the plan page has its own dark hero). Shows the score and
@@ -72,40 +73,15 @@ export default function ReadinessCard({ view, dateLabel }: { view: TodayView; da
       </div>
 
       {scored && (
-        <ul className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-          {ready.components.map(c => (
-            <li key={c.key} className="min-w-0">
-              <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                <strong className="font-semibold">{c.label}</strong>
-                <span className="font-heading text-[16px] font-extrabold tabular-nums">
-                  {c.value}
-                  <span className="ml-0.5 text-[10px] font-medium text-ws-text-muted">/100</span>
-                </span>
-              </div>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ws-surface-subtle" aria-hidden="true">
-                <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${c.value}%` }} />
-              </div>
-              <small className="mt-1 block text-[12px] text-ws-text-muted">{c.detail}</small>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {scored && ready.conflicts.length > 0 && (
-        <div className="mt-5 flex gap-2.5 rounded-2xl border border-[#efdfbd] bg-ws-warning-background px-4 py-3 text-[13px] leading-relaxed text-ws-warning-text">
-          <Icon name="info" className="mt-0.5 size-4 shrink-0" />
-          <div>
-            <strong className="block">Data tidur atau pemulihan mungkin belum lengkap</strong>
-            {ready.conflicts.join(' ')} Estimasi ini terbatas.
-          </div>
+        <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          <ReadinessRows ready={ready} tone="light" />
+          <ReadinessNote notes={ready.conflicts} />
         </div>
       )}
 
-      <small className="mt-auto block pt-5 text-[12px] leading-relaxed text-ws-text-muted">
-        Aturan sederhana dari tidur, HRV, denyut istirahat, stres, Body Battery, dan bebanmu dibanding rata-ratamu
-        sendiri. Bukan skor Training Readiness Garmin dan bukan saran medis.
-        {scored && ready.limited && ' Datanya masih terbatas, jadi angkanya kasar.'}
-      </small>
+      <div className="mt-auto">
+        <HowItWorks limited={scored && ready.limited} />
+      </div>
     </section>
   )
 }
