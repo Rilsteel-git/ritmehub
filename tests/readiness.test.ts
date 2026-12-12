@@ -60,11 +60,46 @@ test('with few nights only sleep and Body Battery count and the estimate is mark
   assert.equal(r.score !== null && r.components.map(c => c.key).join(), 'sleep,battery')
 })
 
-test("sleep and HRV on yesterday's row still count when today's row only has Body Battery", () => {
+test('yesterday\'s sleep is not last night: with no sleep today the estimate drops it, says so and never reads "siap"', () => {
   const todayRow = row(0, null, null, null, 75)
-  const r = readinessScore([todayRow, row(1, 7.5, 60, 55, 80), ...history.slice(1)], [], TODAY)
+  const r = readinessScore([todayRow, row(1, 8, 62, 52, 90), ...history.slice(1)], [], TODAY)
+  assert.ok(r.score !== null && r.limited)
+  if (r.score === null) return
+  assert.ok(!r.components.some(c => c.key === 'sleep' || c.key === 'hrv'))
+  assert.ok(r.score <= 69 && r.band !== 'siap', `score ${r.score}`)
+  assert.match(r.conflicts.join(' '), /Tidur malam ini belum tercatat/)
+})
+
+test('before today has synced at all, the missing night is reported as missing data', () => {
+  const r = readinessScore([row(1, 8, 62, 52, 90), ...history.slice(1)], [], TODAY)
+  assert.ok(r.score !== null && r.score <= 69)
+  assert.match(r.score !== null ? r.conflicts.join(' ') : '', /Data hari ini belum masuk/)
+})
+
+test('Body Battery is the newest reading, not the day high, and old rows are labelled', () => {
+  const drained = { ...row(0, 7, 60, 55, 24), body_battery_latest: 7 }
+  const r = readinessScore([drained, ...history], [], TODAY)
+  const battery = r.score !== null ? r.components.find(c => c.key === 'battery')! : null
+  assert.ok(battery)
+  assert.equal(battery.value, 7)
+  assert.match(battery.detail, /saat ini 7 · puncak hari ini 24/)
+  const old = readinessScore([row(0, 7, 60, 55, 24), ...history], [], TODAY)
+  const oldBattery = old.score !== null ? old.components.find(c => c.key === 'battery')! : null
+  assert.equal(oldBattery?.value, 24)
+  assert.match(oldBattery?.detail ?? '', /belum tersinkron/)
+})
+
+test('stress and load are shown on Garmin 0 to 100 scales with their band words', () => {
+  const load = Array.from({ length: 12 }, (_, i) => run(i * 2 + 1, 40))
+  const r = readinessScore([{ ...row(0, 8, 60, 55, 80), stress_level: 36 }, ...history], load, TODAY)
   assert.ok(r.score !== null)
-  assert.equal(r.score !== null && r.components.map(c => c.key).join(), 'sleep,hrv,rhr,battery')
+  if (r.score === null) return
+  const stress = r.components.find(c => c.key === 'stress')!
+  assert.equal(stress.value, 36)
+  assert.match(stress.detail, /rendah · rata-rata 36 dari 100/)
+  const loadPart = r.components.find(c => c.key === 'load')!
+  assert.ok(loadPart.value >= 0 && loadPart.value <= 100)
+  assert.match(loadPart.detail, /^(ringan|biasa|agak berat|berat) · /)
 })
 
 const session = (kind: PlannedSession['kind'], km: number): PlannedSession => ({
@@ -133,14 +168,14 @@ test('the race, a finished run and a missing estimate are never adjusted', () =>
   assert.equal(adjustSession(session('easy', 6), { score: null, reason: 'no-recent-data' }, false).changed, false)
 })
 
-test('only consecutive nights are averaged and the sleep is labelled with its date', () => {
-  // Today has no sleep; yesterday does; a long gap sits before it. The old nights must not drag the average.
-  const rows = [row(0, null, null, null, 75), row(1, 8, 60, 55, 80), row(6, 4, 60, 55, 80), row(7, 4, 60, 55, 80)]
+test('only consecutive nights are averaged and the sleep is labelled as last night', () => {
+  // Today has the night; the two before it count; a long gap sits before them. The old nights must not drag the average.
+  const rows = [row(0, 8, 60, 55, 75), row(1, 8, 60, 55, 80), row(6, 4, 60, 55, 80), row(7, 4, 60, 55, 80)]
   const r = readinessScore([...rows, ...history.slice(3)], [], TODAY)
   assert.ok(r.score !== null)
   const sleep = r.score !== null ? r.components.find(c => c.key === 'sleep')! : null
   assert.ok(sleep && sleep.score >= 99, `sleep ${sleep?.score}`)
-  assert.match(sleep?.detail ?? '', /tidur 9 Des/)
+  assert.match(sleep?.detail ?? '', /semalam/)
 })
 
 test('sleep older than yesterday is not used', () => {

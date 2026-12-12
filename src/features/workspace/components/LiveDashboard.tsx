@@ -43,6 +43,7 @@ export default function LiveDashboard({
   recent,
   thisWeek,
   readiness,
+  today = null,
 }: {
   daily: DailyView[]
   /** Latest activities, newest first. */
@@ -51,10 +52,14 @@ export default function LiveDashboard({
   thisWeek: ActivityTableRow[]
   /** Shown right under the page title, e.g. today's readiness. */
   readiness?: ReactNode
+  /** Today's day (YYYY-MM-DD, UTC+7), to tell last night's sleep from an older night. */
+  today?: string | null
 }) {
   const sleep = latestWith(daily, 'sleep_seconds')
   const hrv = latestWith(daily, 'hrv_last_night')
   const resting = latestWith(daily, 'resting_hr')
+  // Garmin files a night under the day it ends, so a night counts as "semalam" only when its row is today's.
+  const lastNight = (row: { day: string } | null) => row?.day === today
   const week = weekDistances(thisWeek)
   const maxKm = Math.max(...week.days.map(d => d.km))
   const startDay = Number(week.start.slice(8))
@@ -139,13 +144,13 @@ export default function LiveDashboard({
 
       <div className={metricsGrid}>
         <MetricCard
-          label="Tidur semalam"
+          label={sleep && !lastNight(sleep) ? 'Tidur terakhir' : 'Tidur semalam'}
           value={formatSpan(sleep?.sleep_seconds ?? null)}
           icon="moon"
-          note={when(sleep)}
+          note={sleep && !lastNight(sleep) ? `${when(sleep)} · malam tadi belum tercatat` : when(sleep)}
         />
         <MetricCard
-          label="HRV malam"
+          label={hrv && !lastNight(hrv) ? 'HRV terakhir' : 'HRV malam'}
           value={formatNumber(hrv?.hrv_last_night ?? null)}
           unit={hrv ? 'ms' : undefined}
           icon="activity"

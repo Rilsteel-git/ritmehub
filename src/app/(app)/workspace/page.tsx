@@ -43,6 +43,7 @@ export default async function DashboardPage() {
         daily={daily}
         recent={recent.data ?? []}
         thisWeek={thisWeek.data ?? []}
+        today={todayIso()}
         readiness={panel && <ReadinessCard view={panel.view} dateLabel={panel.dateLabel} />}
       />
     </>

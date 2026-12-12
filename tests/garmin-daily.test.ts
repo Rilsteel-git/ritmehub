@@ -44,6 +44,7 @@ test('merges every endpoint into one row per day', () => {
       hrv_status: 'BALANCED',
       body_battery_high: null,
       body_battery_low: null,
+      body_battery_latest: null,
       body_battery_charged: null,
       body_battery_drained: null,
       raw: undefined,
@@ -122,6 +123,9 @@ test('body battery gives the day high, low, charged and drained', () => {
   })
   assert.equal(rows[0].body_battery_high, 88)
   assert.equal(rows[0].body_battery_low, 35)
+  // The last real reading is the one the watch shows now; a trailing empty reading does not replace it.
+  assert.equal(rows[0].body_battery_latest, 54)
+  assert.equal(rows[1].body_battery_latest, null)
   assert.equal(rows[0].body_battery_charged, 62)
   assert.equal(rows[1].body_battery_high, null)
 })

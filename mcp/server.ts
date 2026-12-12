@@ -177,6 +177,7 @@ export function createRitmeServer(call: Call, now: () => Date = () => new Date()
                 components: readiness.components.map(c => ({
                   name: c.label,
                   score: Math.round(c.score),
+                  value: c.value,
                   detail: c.detail,
                 })),
               },

@@ -34,6 +34,8 @@ export type DailyInput = {
   hrv_last_night: number | null
   resting_hr: number | null
   body_battery_high?: number | null
+  /** The newest Body Battery reading of the day, as the watch shows it. Older rows only have the day's high. */
+  body_battery_latest?: number | null
   stress_level?: number | null
 }
 export type LoadInput = {
@@ -61,7 +63,19 @@ export function estimateEffort(a: Pick<LoadInput, 'rpe' | 'aerobic_stress'>): nu
 
 export type Symptom = 'sehat' | 'lemas' | 'demam' | 'sakit'
 export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery' | 'stress'
-export type Component = { key: ComponentKey; label: string; score: number; weight: number; detail: string }
+/**
+ * `score` is how good the reading is for training (0 to 100, higher is better) and drives the colour and the total.
+ * `value` is the number to show, on Garmin's own 0 to 100 scale and in its direction: stress and training load read
+ * higher when worse, Body Battery higher when better.
+ */
+export type Component = {
+  key: ComponentKey
+  label: string
+  score: number
+  value: number
+  weight: number
+  detail: string
+}
 export type Band = 'siap' | 'cukup' | 'rendah' | 'sangat-rendah'
 export type ReadinessScore =
   | { score: null; reason: 'no-recent-data' | 'too-little-data' }
@@ -71,6 +85,8 @@ const WEIGHT: Record<ComponentKey, number> = { sleep: 30, hrv: 25, load: 20, rhr
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const dayLabel = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 const MIN_BASELINE_DAYS = 5
+/** Highest score allowed when last night's sleep is missing: the top of "cukup", never "siap". */
+const MAX_WITHOUT_SLEEP = 69
 
 export const bandOf = (score: number): Band =>
   score >= 70 ? 'siap' : score >= 50 ? 'cukup' : score >= 35 ? 'rendah' : 'sangat-rendah'
@@ -154,7 +170,13 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       .map(pick)
       .filter((v): v is number => v !== null)
 
-  const sleep = newest(d => d.sleep_seconds, 1)
+  // Garmin files a night under the day it ends. A night from an earlier day is not last night, so it is not used: on a day
+  // the watch recorded no sleep the estimate says so and works without it instead of borrowing yesterday's night.
+  const onToday = (pick: (d: DailyInput) => number | null | undefined) => {
+    const row = sorted.find(d => d.day === today && pick(d) != null)
+    return row ? { row, value: pick(row) as number } : null
+  }
+  const sleep = onToday(d => d.sleep_seconds)
   const when = (day: string) => (day === today ? 'semalam' : dayLabel(day))
   if (sleep) {
     const hours = (n: number) => n / 3600
@@ -176,24 +198,27 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       key: 'sleep',
       label: 'Tidur',
       score: nights.length >= 2 ? 0.6 * last + 0.4 * mean : last,
+      value: Math.round(nights.length >= 2 ? 0.6 * last + 0.4 * mean : last),
       weight: WEIGHT.sleep,
       detail: `${hours(sleep.value).toFixed(1).replace('.', ',')} jam (tidur ${when(sleep.row.day)})`,
     })
   }
 
-  const hrv = newest(d => d.hrv_last_night, 1)
+  const hrv = onToday(d => d.hrv_last_night)
   const hrvBase = hrv ? baseline(d => d.hrv_last_night, hrv.row) : []
   if (hrv && hrvBase.length >= MIN_BASELINE_DAYS) {
     const ratio = hrv.value / avg(hrvBase)
+    const score = curve(ratio, [
+      [0.65, 0],
+      [0.8, 40],
+      [0.9, 70],
+      [1, 100],
+    ])
     parts.push({
       key: 'hrv',
       label: 'HRV',
-      score: curve(ratio, [
-        [0.65, 0],
-        [0.8, 40],
-        [0.9, 70],
-        [1, 100],
-      ]),
+      score,
+      value: Math.round(score),
       weight: WEIGHT.hrv,
       detail: `${Math.round(ratio * 100)}% dari rata-ratamu (${when(hrv.row.day)})`,
     })
@@ -203,36 +228,48 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
   const rhrBase = rhr ? baseline(d => d.resting_hr, rhr.row) : []
   if (rhr && rhrBase.length >= MIN_BASELINE_DAYS) {
     const diff = rhr.value - avg(rhrBase)
+    const score = curve(diff, [
+      [0, 100],
+      [3, 70],
+      [6, 40],
+      [10, 0],
+    ])
     parts.push({
       key: 'rhr',
       label: 'Denyut istirahat',
-      score: curve(diff, [
-        [0, 100],
-        [3, 70],
-        [6, 40],
-        [10, 0],
-      ]),
+      score,
+      value: Math.round(score),
       weight: WEIGHT.rhr,
       detail: diff > 0.5 ? `${Math.round(diff)} lebih tinggi dari biasanya` : 'sama atau lebih rendah dari biasanya',
     })
   }
 
-  const battery = newest(d => d.body_battery_high)
-  if (battery)
+  // Body Battery as the watch shows it now: today's newest reading. Rows from before that was stored only have the day's
+  // high, which on a day that starts drained is reached at midnight and says nothing about now, so they are labelled.
+  const batteryNow = onToday(d => d.body_battery_latest)
+  const battery = batteryNow ?? newest(d => d.body_battery_high)
+  if (battery) {
+    const high = battery.row.body_battery_high
     parts.push({
       key: 'battery',
       label: 'Body Battery',
       score: clamp(battery.value),
+      value: Math.round(clamp(battery.value)),
       weight: WEIGHT.battery,
-      detail: `puncak ${battery.value}`,
+      detail: batteryNow
+        ? `saat ini ${battery.value}${high != null ? ` · puncak hari ini ${high}` : ''}`
+        : `puncak ${battery.value} (nilai saat ini belum tersinkron)`,
     })
+  }
 
   const stress = newest(d => d.stress_level)
-  if (stress)
+  if (stress) {
+    // Garmin's own bands: 0 to 25 rest, 26 to 50 low, 51 to 75 medium, 76 to 100 high.
+    const level =
+      stress.value <= 25 ? 'istirahat' : stress.value <= 50 ? 'rendah' : stress.value <= 75 ? 'sedang' : 'tinggi'
     parts.push({
       key: 'stress',
       label: 'Stres',
-      // Garmin's own bands: 0 to 25 rest, 26 to 50 low, 51 to 75 medium, 76 to 100 high.
       score: curve(stress.value, [
         [25, 100],
         [40, 85],
@@ -240,9 +277,11 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         [75, 25],
         [100, 0],
       ]),
+      value: Math.round(clamp(stress.value)),
       weight: WEIGHT.stress,
-      detail: `rata-rata ${stress.value}`,
+      detail: `${level} · rata-rata ${stress.value} dari 100${stress.row.day === today ? ' (hari ini, bisa belum penuh)' : ''}`,
     })
+  }
 
   // Training balance: the last 7 days (ending yesterday) against the weekly average of the last 28 days ending
   // yesterday. The 28 days include those 7, as in the common coupled acute:chronic ratio.
@@ -256,6 +295,9 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
   const chronic = sum(1, 28) / 4
   if (chronic >= 60) {
     const ratio = acute / chronic
+    // Shown on a 0 to 100 index like Garmin's other figures: 0 is no load, 50 the usual week, 100 twice the usual.
+    const index = Math.round(clamp(ratio * 50))
+    const word = ratio < 0.8 ? 'ringan' : ratio <= 1.3 ? 'biasa' : ratio <= 1.5 ? 'agak berat' : 'berat'
     parts.push({
       key: 'load',
       label: 'Beban latihan',
@@ -267,15 +309,25 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         [1.8, 25],
         [2, 0],
       ]),
+      value: index,
       weight: WEIGHT.load,
-      detail: `pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan${activities.some(a => estimateEffort(a) !== null) ? '' : ' (durasi saja, belum ada data usaha)'}`,
+      detail: `${word} · pekan ini ${ratio.toFixed(1).replace('.', ',')}× rata-rata 4 pekan${activities.some(a => estimateEffort(a) !== null) ? '' : ' (durasi saja, belum ada data usaha)'}`,
     })
   }
 
   if (parts.length < 2) return { score: null, reason: 'too-little-data' }
   const total = parts.reduce((s, p) => s + p.weight, 0)
-  const score = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0) / total)
+  const raw = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0) / total)
   const conflicts = dataConflicts(sorted, today)
+  // Without last night's sleep the estimate is a guess about the body's recovery, and a guess never says "siap".
+  const noSleep = !sleep
+  if (noSleep)
+    conflicts.unshift(
+      latest.day === today
+        ? 'Tidur malam ini belum tercatat di Garmin (jam mungkin tidak dipakai saat tidur, atau belum tersinkron). Skor dihitung tanpa tidur dan dibatasi.'
+        : 'Data hari ini belum masuk dari Garmin, jadi tidur malam ini belum ada. Skor dihitung tanpa tidur dan dibatasi.',
+    )
+  const score = noSleep ? Math.min(raw, MAX_WITHOUT_SLEEP) : raw
   return {
     score,
     band: bandOf(score),

@@ -19,7 +19,7 @@ export async function garminState(): Promise<GarminState> {
 export type DailyView = Omit<GarminDaily, 'user_id' | 'raw'>
 
 const DAILY_COLUMNS =
-  'day,steps,distance_m,step_goal,sleep_seconds,deep_seconds,light_seconds,rem_seconds,awake_seconds,resting_hr,min_hr,max_hr,stress_level,hrv_last_night,hrv_status,body_battery_high,body_battery_low,body_battery_charged,body_battery_drained,synced_at'
+  'day,steps,distance_m,step_goal,sleep_seconds,deep_seconds,light_seconds,rem_seconds,awake_seconds,resting_hr,min_hr,max_hr,stress_level,hrv_last_night,hrv_status,body_battery_high,body_battery_low,body_battery_latest,body_battery_charged,body_battery_drained,synced_at'
 
 /** Latest days of Garmin wellness data, newest first. */
 export async function listDaily(supabase: SupabaseServerClient, userId: string, limit = 14): Promise<DailyView[]> {
