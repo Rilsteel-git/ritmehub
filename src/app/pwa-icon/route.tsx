@@ -3,8 +3,9 @@ import { ImageResponse } from 'next/og'
 const SIZES = new Set([180, 192, 384, 512])
 
 /**
- * The app icon: the orange "r." tile from the sidebar. `maskable=1` fills the whole square so the OS can crop it to any
- * shape (the home-screen icon); otherwise the tile has rounded corners of its own (Android's launch splash, the favicon).
+ * The app icon: the orange "r." tile from the sidebar. `maskable=1` is the home-screen icon: the OS crops it to its own
+ * shape, so its corners are rounded only as far as every mask already cuts them (nothing white shows on the home screen),
+ * and Android's launch splash, which draws the file uncropped, shows a rounded tile instead of a square.
  */
 export function GET(request: Request) {
   const params = new URL(request.url).searchParams
@@ -21,7 +22,7 @@ export function GET(request: Request) {
         justifyContent: 'center',
         background: '#fc602f',
         color: '#191e1b',
-        borderRadius: maskable ? 0 : Math.round(size * 0.22),
+        borderRadius: Math.round(size * (maskable ? 0.2 : 0.22)),
         fontSize: Math.round(size * (maskable ? 0.5 : 0.62)),
         fontWeight: 800,
         letterSpacing: '-0.06em',
