@@ -60,12 +60,14 @@ test('with few nights only sleep and Body Battery count and the estimate is mark
   assert.equal(r.score !== null && r.components.map(c => c.key).join(), 'sleep,battery')
 })
 
-test('yesterday\'s sleep is not last night: with no sleep today the estimate drops it, says so and never reads "siap"', () => {
+test('yesterday\'s night still shows, labelled with its date, but a day without a night of its own never reads "siap"', () => {
   const todayRow = row(0, null, null, null, 75)
   const r = readinessScore([todayRow, row(1, 8, 62, 52, 90), ...history.slice(1)], [], TODAY)
   assert.ok(r.score !== null && r.limited)
   if (r.score === null) return
-  assert.ok(!r.components.some(c => c.key === 'sleep' || c.key === 'hrv'))
+  const sleep = r.components.find(c => c.key === 'sleep')
+  assert.ok(sleep, 'sleep row is kept')
+  assert.match(sleep.detail, /malam tadi belum tercatat/)
   assert.ok(r.score <= 69 && r.band !== 'siap', `score ${r.score}`)
   assert.match(r.conflicts.join(' '), /Tidur malam ini belum tercatat/)
 })

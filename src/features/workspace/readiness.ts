@@ -170,13 +170,14 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       .map(pick)
       .filter((v): v is number => v !== null)
 
-  // Garmin files a night under the day it ends. A night from an earlier day is not last night, so it is not used: on a day
-  // the watch recorded no sleep the estimate says so and works without it instead of borrowing yesterday's night.
+  // Garmin files a night under the day it ends, so a night on yesterday's row is not last night. It is still the latest
+  // night the watch recorded, so it is shown and used, but labelled with its date, and a day without a night of its own
+  // is capped below (see MAX_WITHOUT_SLEEP).
   const onToday = (pick: (d: DailyInput) => number | null | undefined) => {
     const row = sorted.find(d => d.day === today && pick(d) != null)
     return row ? { row, value: pick(row) as number } : null
   }
-  const sleep = onToday(d => d.sleep_seconds)
+  const sleep = newest(d => d.sleep_seconds, 1)
   const when = (day: string) => (day === today ? 'semalam' : dayLabel(day))
   if (sleep) {
     const hours = (n: number) => n / 3600
@@ -200,11 +201,11 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
       score: nights.length >= 2 ? 0.6 * last + 0.4 * mean : last,
       value: Math.round(nights.length >= 2 ? 0.6 * last + 0.4 * mean : last),
       weight: WEIGHT.sleep,
-      detail: `${hours(sleep.value).toFixed(1).replace('.', ',')} jam (tidur ${when(sleep.row.day)})`,
+      detail: `${hours(sleep.value).toFixed(1).replace('.', ',')} jam (tidur ${when(sleep.row.day)}${sleep.row.day === today ? '' : ', malam tadi belum tercatat'})`,
     })
   }
 
-  const hrv = onToday(d => d.hrv_last_night)
+  const hrv = newest(d => d.hrv_last_night, 1)
   const hrvBase = hrv ? baseline(d => d.hrv_last_night, hrv.row) : []
   if (hrv && hrvBase.length >= MIN_BASELINE_DAYS) {
     const ratio = hrv.value / avg(hrvBase)
@@ -319,8 +320,8 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
   const total = parts.reduce((s, p) => s + p.weight, 0)
   const raw = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0) / total)
   const conflicts = dataConflicts(sorted, today)
-  // Without last night's sleep the estimate is a guess about the body's recovery, and a guess never says "siap".
-  const noSleep = !sleep
+  // Without a night recorded today the estimate cannot see last night, and it never says "siap".
+  const noSleep = sleep?.row.day !== today
   if (noSleep)
     conflicts.unshift(
       latest.day === today
