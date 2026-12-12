@@ -63,6 +63,17 @@ export function estimateEffort(a: Pick<LoadInput, 'rpe' | 'aerobic_stress'>): nu
 
 export type Symptom = 'sehat' | 'lemas' | 'demam' | 'sakit'
 export type ComponentKey = 'sleep' | 'hrv' | 'rhr' | 'load' | 'battery' | 'stress'
+export type Gap = { key: ComponentKey; label: string; note: string }
+/** The order the components are listed in, and their labels, whether or not each could be computed. */
+export const COMPONENT_ORDER: { key: ComponentKey; label: string }[] = [
+  { key: 'sleep', label: 'Tidur' },
+  { key: 'hrv', label: 'HRV' },
+  { key: 'rhr', label: 'Denyut istirahat' },
+  { key: 'battery', label: 'Body Battery' },
+  { key: 'stress', label: 'Stres' },
+  { key: 'load', label: 'Beban latihan' },
+]
+
 /**
  * `score` is how good the reading is for training (0 to 100, higher is better) and drives the colour and the total.
  * `value` is the number to show, on Garmin's own 0 to 100 scale and in its direction: stress and training load read
@@ -79,7 +90,15 @@ export type Component = {
 export type Band = 'siap' | 'cukup' | 'rendah' | 'sangat-rendah'
 export type ReadinessScore =
   | { score: null; reason: 'no-recent-data' | 'too-little-data' }
-  | { score: number; band: Band; components: Component[]; limited: boolean; conflicts: string[] }
+  | {
+      score: number
+      band: Band
+      components: Component[]
+      /** Components that could not be computed, each with the reason, so the card can show them with a note. */
+      gaps: Gap[]
+      limited: boolean
+      conflicts: string[]
+    }
 
 const WEIGHT: Record<ComponentKey, number> = { sleep: 30, hrv: 25, load: 20, rhr: 15, battery: 10, stress: 10 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -329,10 +348,28 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
         : 'Data hari ini belum masuk dari Garmin, jadi tidur malam ini belum ada. Skor dihitung tanpa tidur dan dibatasi.',
     )
   const score = noSleep ? Math.min(raw, MAX_WITHOUT_SLEEP) : raw
+  const have = new Set(parts.map(p => p.key))
+  const days = (pick: (d: DailyInput) => number | null | undefined) => sorted.filter(d => pick(d) != null).length
+  const notes: Record<ComponentKey, string> = {
+    sleep: 'Belum ada data tidur dari jam',
+    hrv:
+      days(d => d.hrv_last_night) === 0
+        ? 'Belum ada data HRV dari jam'
+        : `Butuh ${MIN_BASELINE_DAYS} hari pembanding, baru ada ${Math.max(days(d => d.hrv_last_night) - 1, 0)}`,
+    rhr:
+      days(d => d.resting_hr) === 0
+        ? 'Belum ada data denyut istirahat'
+        : `Butuh ${MIN_BASELINE_DAYS} hari pembanding, baru ada ${Math.max(days(d => d.resting_hr) - 1, 0)}`,
+    battery: 'Belum ada data Body Battery',
+    stress: 'Belum ada data stres',
+    load: 'Butuh rata-rata lari sedikitnya 60 menit per pekan dalam 4 pekan terakhir',
+  }
+  const gaps = COMPONENT_ORDER.filter(c => !have.has(c.key)).map(c => ({ ...c, note: notes[c.key] }))
   return {
     score,
     band: bandOf(score),
     components: parts,
+    gaps,
     limited: parts.length < 3 || total < 55 || conflicts.length > 0,
     conflicts,
   }

@@ -115,6 +115,7 @@ const at = (score: number): ReadinessScore => ({
   score,
   band: bandOf(score),
   components: [],
+  gaps: [],
   limited: false,
   conflicts: [],
 })
