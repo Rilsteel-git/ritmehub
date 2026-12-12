@@ -4,6 +4,8 @@ import type { TodayView } from '../today'
 import { formatPaceRange, type Paces } from '../training-plan'
 import { ReadinessDial } from './art'
 import CheckinControl from './CheckinControl'
+import ReadinessNote from './ReadinessNote'
+import ReadinessRows, { HowItWorks } from './ReadinessRows'
 import { Eyebrow, Icon, Pill } from './ui'
 
 type Headline = readonly [string, string]
@@ -14,7 +16,6 @@ const BAND: Record<Band, { head: Headline; line: string }> = {
   'sangat-rendah': { head: ['Perlu', 'pulih.'], line: 'Tubuhmu butuh istirahat. Jangan memaksa hari ini.' },
 }
 const SYMPTOM_LABEL: Record<Symptom, string> = { sehat: 'Sehat', lemas: 'Lemas', demam: 'Demam', sakit: 'Sakit' }
-const bar = (score: number) => (score >= 70 ? 'bg-[#9cc4b1]' : score >= 50 ? 'bg-[#e6b84f]' : 'bg-ws-accent')
 const km = (n: number) => `${n.toFixed(1).replace(/\.0$/, '').replace('.', ',')} km`
 
 /** A small labelled figure inside the session card. */
@@ -127,32 +128,9 @@ export default function ReadinessPanel({
         <p className="mt-5 max-w-[520px] text-[14px] leading-relaxed text-white/70">{line}</p>
 
         {scored && mode !== 'future' && (
-          <ul className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {ready.components.map(c => (
-              <li key={c.key} className="min-w-0 rounded-2xl bg-white/[.06] px-3.5 py-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[12px] text-white/60">{c.label}</span>
-                  <strong className="font-heading text-[18px] tabular-nums">
-                    {c.value}
-                    <span className="ml-0.5 text-[10px] font-medium text-white/45">/100</span>
-                  </strong>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                  <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${c.value}%` }} />
-                </div>
-                <small className="mt-1.5 block text-[12px] leading-snug text-white/55">{c.detail}</small>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {scored && mode !== 'future' && ready.conflicts.length > 0 && (
-          <div className="mt-4 flex gap-2.5 rounded-2xl bg-ws-warning-background px-4 py-3 text-[13px] leading-relaxed text-ws-warning-text">
-            <Icon name="info" className="mt-0.5 size-4 shrink-0" />
-            <div>
-              <strong className="block">Data tidur atau pemulihan mungkin belum lengkap</strong>
-              {ready.conflicts.join(' ')} Estimasi ini terbatas, jadi jangan dijadikan satu-satunya dasar.
-            </div>
+          <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+            <ReadinessRows ready={ready} tone="dark" />
+            <ReadinessNote notes={ready.conflicts} tone="dark" />
           </div>
         )}
       </div>
@@ -220,14 +198,7 @@ export default function ReadinessPanel({
 
         {mode === 'today' && <CheckinControl day={view.day} saved={symptom} />}
 
-        <small className="mt-5 block text-[12px] leading-relaxed text-ws-text-muted">
-          Aturan sederhana dari tidur, HRV, denyut istirahat, stres, Body Battery, dan beban latihanmu dibanding
-          rata-ratamu sendiri. Bukan skor Training Readiness Garmin dan bukan saran medis.
-          {scored &&
-            ready.limited &&
-            mode !== 'future' &&
-            ' Datanya masih terbatas, jadi angkanya kasar dan bisa berubah.'}
-        </small>
+        <HowItWorks limited={scored && ready.limited && mode !== 'future'} />
       </div>
     </section>
   )
