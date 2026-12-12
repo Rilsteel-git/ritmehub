@@ -354,12 +354,12 @@ export function readinessScore(daily: DailyInput[], activities: LoadInput[], tod
     sleep: 'Belum ada data tidur dari jam',
     hrv:
       days(d => d.hrv_last_night) === 0
-        ? 'Belum ada data HRV dari jam'
-        : `Butuh ${MIN_BASELINE_DAYS} hari pembanding, baru ada ${Math.max(days(d => d.hrv_last_night) - 1, 0)}`,
+        ? 'Belum ada data HRV dari jam.'
+        : `Dinilai terhadap rata-rata HRV-mu. Butuh ${MIN_BASELINE_DAYS} hari data sebelumnya, baru ada ${Math.max(days(d => d.hrv_last_night) - 1, 0)}.`,
     rhr:
       days(d => d.resting_hr) === 0
-        ? 'Belum ada data denyut istirahat'
-        : `Butuh ${MIN_BASELINE_DAYS} hari pembanding, baru ada ${Math.max(days(d => d.resting_hr) - 1, 0)}`,
+        ? 'Belum ada data denyut istirahat.'
+        : `Dinilai terhadap rata-rata denyut istirahatmu. Butuh ${MIN_BASELINE_DAYS} hari data sebelumnya, baru ada ${Math.max(days(d => d.resting_hr) - 1, 0)}.`,
     battery: 'Belum ada data Body Battery',
     stress: 'Belum ada data stres',
     load: 'Butuh rata-rata lari sedikitnya 60 menit per pekan dalam 4 pekan terakhir',
