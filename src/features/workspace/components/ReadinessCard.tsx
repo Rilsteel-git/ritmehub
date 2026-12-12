@@ -77,10 +77,13 @@ export default function ReadinessCard({ view, dateLabel }: { view: TodayView; da
             <li key={c.key} className="min-w-0">
               <div className="flex items-baseline justify-between gap-2 text-[13px]">
                 <strong className="font-semibold">{c.label}</strong>
-                <span className="font-heading text-[16px] font-extrabold tabular-nums">{Math.round(c.score)}</span>
+                <span className="font-heading text-[16px] font-extrabold tabular-nums">
+                  {c.value}
+                  <span className="ml-0.5 text-[10px] font-medium text-ws-text-muted">/100</span>
+                </span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ws-surface-subtle" aria-hidden="true">
-                <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${Math.round(c.score)}%` }} />
+                <div className={`h-full rounded-full ${bar(c.score)}`} style={{ width: `${c.value}%` }} />
               </div>
               <small className="mt-1 block text-[12px] text-ws-text-muted">{c.detail}</small>
             </li>
