@@ -80,3 +80,17 @@ export async function fetchProfileSettings(apiKey: string): Promise<GarminProfil
       : [],
   }
 }
+
+/** Like garminGet but reports the HTTP status instead of throwing, and never throws on a non-JSON answer. For diagnostics. */
+export async function garminProbeGet(token: string, path: string): Promise<{ status: number; body: unknown }> {
+  const response = await fetch(new URL(path, BASE_URL), {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  if (!response.ok) return { status: response.status, body: null }
+  try {
+    return { status: response.status, body: await response.json() }
+  } catch {
+    return { status: response.status, body: null }
+  }
+}

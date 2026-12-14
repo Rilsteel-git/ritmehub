@@ -1,9 +1,11 @@
 import 'server-only'
 import type { SupabaseServerClient } from '@/lib/supabase/server'
+import type { Json } from '@/types/database'
 import { fetchDailySources } from './daily-api'
 import { mapActivity, type ActivityRowInput } from './map-activity'
 import { mapDaily } from './map-daily'
-import { fetchRecentActivities, GarminKeyRejected } from './personal-api'
+import { fetchRecentActivities, garminProbeGet, GarminKeyRejected, requestAccessToken } from './personal-api'
+import { runProbe } from './probe'
 import { activityLimit, wellnessWindows } from './sync-plan'
 
 /** Fetches the latest Garmin activities and upserts them for the given user. */
@@ -42,6 +44,34 @@ export async function syncDailyWellness(supabase: SupabaseServerClient, userId: 
   return { days: rows.length, failed: [...failed] }
 }
 
+/**
+ * Diagnostic: asks Garmin which of a few paths answer (does anything carry a recovery time?) and keeps the answers under
+ * `raw.probe` of today's row. Once per day, read only, and it never throws, so it cannot break a sync.
+ */
+async function probeOncePerDay(supabase: SupabaseServerClient, userId: string, apiKey: string, now = new Date()) {
+  try {
+    const day = now.toISOString().slice(0, 10)
+    const weekStart = new Date(now.getTime() - 6 * 86_400_000).toISOString().slice(0, 10)
+    const { data } = await supabase
+      .from('garmin_daily')
+      .select('raw')
+      .eq('user_id', userId)
+      .eq('day', day)
+      .maybeSingle()
+    const raw = data?.raw
+    if (!data || raw === null || typeof raw !== 'object' || Array.isArray(raw) || 'probe' in raw) return
+    const token = await requestAccessToken(apiKey)
+    const probe = await runProbe(path => garminProbeGet(token, path), day, weekStart)
+    await supabase
+      .from('garmin_daily')
+      .update({ raw: { ...raw, probe: { at: now.toISOString(), results: probe } } as Json })
+      .eq('user_id', userId)
+      .eq('day', day)
+  } catch {
+    // Diagnostic only.
+  }
+}
+
 /** Activities and daily wellness together. Each part reports on its own, so one failing does not hide the other. */
 export async function syncAll(supabase: SupabaseServerClient, userId: string, apiKey: string) {
   const [activities, daily] = await Promise.allSettled([
@@ -54,6 +84,7 @@ export async function syncAll(supabase: SupabaseServerClient, userId: string, ap
         'Garmin sync part failed:',
         result.reason instanceof Error ? result.reason.message : 'Unknown error',
       )
+  if (daily.status === 'fulfilled') await probeOncePerDay(supabase, userId, apiKey)
   return {
     activities: activities.status === 'fulfilled' ? activities.value.synced : null,
     days: daily.status === 'fulfilled' ? daily.value.days : null,
