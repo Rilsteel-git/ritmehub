@@ -5,7 +5,7 @@ import { fetchDailySources } from './daily-api'
 import { mapActivity, type ActivityRowInput } from './map-activity'
 import { mapDaily } from './map-daily'
 import { fetchRecentActivities, garminProbeGet, GarminKeyRejected, requestAccessToken } from './personal-api'
-import { runProbe } from './probe'
+import { PROBE_VERSION, probeIsCurrent, runProbe } from './probe'
 import { activityLimit, wellnessWindows } from './sync-plan'
 
 /** Fetches the latest Garmin activities and upserts them for the given user. */
@@ -59,12 +59,19 @@ async function probeOncePerDay(supabase: SupabaseServerClient, userId: string, a
       .eq('day', day)
       .maybeSingle()
     const raw = data?.raw
-    if (!data || raw === null || typeof raw !== 'object' || Array.isArray(raw) || 'probe' in raw) return
+    if (
+      !data ||
+      raw === null ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw) ||
+      probeIsCurrent((raw as Record<string, unknown>).probe)
+    )
+      return
     const token = await requestAccessToken(apiKey)
     const probe = await runProbe(path => garminProbeGet(token, path), day, weekStart)
     await supabase
       .from('garmin_daily')
-      .update({ raw: { ...raw, probe: { at: now.toISOString(), results: probe } } as Json })
+      .update({ raw: { ...raw, probe: { version: PROBE_VERSION, at: now.toISOString(), results: probe } } as Json })
       .eq('user_id', userId)
       .eq('day', day)
   } catch {
