@@ -4,6 +4,9 @@
  * Remove this file (and its call in sync.ts) once the question is settled.
  */
 
+/** Bumped when paths are added, so a day that was already probed runs the new list once. */
+export const PROBE_VERSION = 2
+
 export type ProbeResult = { name: string; path: string; status: number | null; body: unknown }
 
 /** Largest answer kept whole; bigger ones are reduced to their top-level keys. */
@@ -20,6 +23,7 @@ export function probePaths(day: string, weekStart: string) {
     { name: 'training status aggregated', path: `/metrics-service/metrics/trainingstatus/aggregated/${day}` },
     { name: 'training load balance', path: `/metrics-service/metrics/trainingloadbalance/latest/${day}` },
     { name: 'max metrics', path: `/metrics-service/metrics/maxmet/daily/${weekStart}/${day}` },
+    { name: 'training plans (Garmin Coach)', path: '/trainingplan-service/trainingplan' },
     { name: 'user summary', path: `/usersummary-service/usersummary/daily/?calendarDate=${day}` },
   ]
 }
@@ -30,6 +34,12 @@ export function boundBody(body: unknown) {
   if (text.length <= MAX_BODY_CHARS) return body
   const keys = body !== null && typeof body === 'object' ? Object.keys(body as object).slice(0, 80) : []
   return { truncated: true, chars: text.length, keys }
+}
+
+/** Whether a stored probe was made with the current list of paths. */
+export function probeIsCurrent(stored: unknown) {
+  const version = (stored as { version?: unknown } | null)?.version
+  return typeof version === 'number' && version >= PROBE_VERSION
 }
 
 /** Whether any key anywhere in the answer looks like a recovery time. */
